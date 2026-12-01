@@ -51,16 +51,16 @@ export function PersonalForm({
       </div>
       <FormGrid>
         <Field label="Full name" htmlFor="name" error={err.name} required>
-          <Input id="name" name="name" autoComplete="name" defaultValue={values.name} required aria-invalid={!!err.name} />
+          <Input placeholder="For example: Ayesha Khan" id="name" name="name" autoComplete="name" defaultValue={values.name} required aria-invalid={!!err.name} />
         </Field>
         <Field label="Email" htmlFor="email" hint="Your sign-in email. Contact HR to change it.">
-          <Input id="email" value={values.email} disabled readOnly />
+          <Input placeholder="name@example.com" id="email" value={values.email} disabled readOnly />
         </Field>
         <Field label="Mobile number" htmlFor="phone" error={err.phone} required>
-          <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={values.phone} required aria-invalid={!!err.phone} />
+          <Input placeholder="+92 300 1234567" id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={values.phone} required aria-invalid={!!err.phone} />
         </Field>
         <Field label="CNIC" htmlFor="cnic" hint="12345-1234567-1" error={err.cnic}>
-          <Input id="cnic" name="cnic" inputMode="numeric" defaultValue={values.cnic} aria-invalid={!!err.cnic} />
+          <Input placeholder="12345-1234567-1" id="cnic" name="cnic" inputMode="numeric" defaultValue={values.cnic} aria-invalid={!!err.cnic} />
         </Field>
         <Field label="Date of birth" htmlFor="dateOfBirth" error={err.dateOfBirth}>
           <Input id="dateOfBirth" name="dateOfBirth" type="date" autoComplete="bday" defaultValue={values.dateOfBirth} aria-invalid={!!err.dateOfBirth} />
@@ -76,7 +76,7 @@ export function PersonalForm({
           </Select>
         </Field>
         <Field label="Domicile (district)" htmlFor="domicile">
-          <Input id="domicile" name="domicile" defaultValue={values.domicile} />
+          <Input placeholder="For example: Rawalpindi" id="domicile" name="domicile" defaultValue={values.domicile} />
         </Field>
         <Field label="Province" htmlFor="province">
           <Select id="province" name="province" defaultValue={values.province}>
@@ -89,13 +89,13 @@ export function PersonalForm({
           </Select>
         </Field>
         <Field label="Address" htmlFor="address" className="sm:col-span-2">
-          <Input id="address" name="address" autoComplete="street-address" defaultValue={values.address} />
+          <Input placeholder="House, street and area" id="address" name="address" autoComplete="street-address" defaultValue={values.address} />
         </Field>
         <Field label="City" htmlFor="city">
-          <Input id="city" name="city" autoComplete="address-level2" defaultValue={values.city} />
+          <Input placeholder="For example: Islamabad" id="city" name="city" autoComplete="address-level2" defaultValue={values.city} />
         </Field>
         <Field label="Country of residence" htmlFor="country">
-          <Input id="country" name="country" autoComplete="country-name" defaultValue={values.country} />
+          <Input placeholder="For example: Pakistan" id="country" name="country" autoComplete="country-name" defaultValue={values.country} />
         </Field>
         <Field label="Time zone" htmlFor="timezone" hint="Interview times are shown in Pakistan time and in this zone.">
           <Select id="timezone" name="timezone" defaultValue={values.timezone}>
@@ -107,7 +107,7 @@ export function PersonalForm({
           </Select>
         </Field>
         <Field label="Research interests" htmlFor="researchInterests" hint="Faculty applicants" className="sm:col-span-2">
-          <Textarea id="researchInterests" name="researchInterests" rows={2} defaultValue={values.researchInterests} />
+          <Textarea placeholder="For example: Number theory, cryptography" id="researchInterests" name="researchInterests" rows={2} defaultValue={values.researchInterests} />
         </Field>
       </FormGrid>
       <div>

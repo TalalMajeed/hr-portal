@@ -57,14 +57,14 @@ export default async function AccountPage() {
               <ActionForm action={changePasswordAction} className="grid max-w-md gap-4" resetOnSuccess>
                 {user.passwordHash && (
                   <Field label="Current password" htmlFor="current">
-                    <Input id="current" name="current" type="password" autoComplete="current-password" required />
+                    <Input placeholder="Your current password" id="current" name="current" type="password" autoComplete="current-password" required />
                   </Field>
                 )}
                 <Field label="New password" htmlFor="password" hint="At least 8 characters">
-                  <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+                  <Input placeholder="At least 8 characters" id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
                 </Field>
                 <Field label="Confirm new password" htmlFor="confirm">
-                  <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+                  <Input placeholder="Type the new password again" id="confirm" name="confirm" type="password" autoComplete="new-password" required />
                 </Field>
                 <div>
                   <SubmitButton>Change password</SubmitButton>

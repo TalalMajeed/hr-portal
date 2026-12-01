@@ -35,7 +35,7 @@ export function RubricEditor({ initial }: { initial: RubricContent }) {
             aria-selected={round === r.key}
             onClick={() => setRound(r.key)}
             className={cn(
-              "min-h-10 rounded-[4px] border px-3 text-[15px] font-semibold transition-colors duration-150",
+              "min-h-9 rounded-lg border px-3 text-base font-medium transition-colors duration-150",
               round === r.key ? "border-teal bg-tint text-teal-dark" : "border-line bg-white text-ink hover:border-teal",
             )}
           >
@@ -44,61 +44,51 @@ export function RubricEditor({ initial }: { initial: RubricContent }) {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-[10px] border border-line bg-white">
-        <table className="w-full min-w-[560px] text-left text-[15px]">
-          <thead className="border-b border-line bg-off text-muted">
-            <tr>
-              <th className="px-3 py-2.5 font-semibold">Criterion</th>
-              <th className="w-28 px-3 py-2.5 font-semibold">Weight %</th>
-              <th className="w-28 px-3 py-2.5 font-semibold">Max score</th>
-              <th className="w-28 px-3 py-2.5 font-semibold">Min score</th>
-              <th className="w-14 px-3 py-2.5">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((it, i) => (
-              <tr key={i} className="border-b border-line last:border-0">
-                <td className="px-3 py-2">
-                  <Input aria-label="Criterion" value={it.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="For example: Subject knowledge" />
-                </td>
-                <td className="px-3 py-2">
-                  <Input aria-label="Weight" type="number" inputMode="numeric" min={0} max={100} value={it.weight} onChange={(e) => update(i, { weight: Number(e.target.value) })} />
-                </td>
-                <td className="px-3 py-2">
-                  <Input aria-label="Maximum score" type="number" inputMode="numeric" min={1} value={it.maxScore} onChange={(e) => update(i, { maxScore: Number(e.target.value) })} />
-                </td>
-                <td className="px-3 py-2">
-                  <Input aria-label="Minimum score" type="number" inputMode="numeric" min={0} value={it.minScore} onChange={(e) => update(i, { minScore: Number(e.target.value) })} />
-                </td>
-                <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    aria-label={`Remove ${it.label || "criterion"}`}
-                    onClick={() => setItems((xs) => xs.filter((_, n) => n !== i))}
-                    className="inline-flex size-10 items-center justify-center rounded-[4px] text-muted hover:bg-off hover:text-danger"
-                  >
-                    <Trash2 className="size-5" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {items.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-4 text-muted">
-                  No criteria for this round yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="grid gap-3">
+        <div className="hidden grid-cols-[minmax(0,1fr)_96px_96px_96px_36px] gap-3 text-sm font-medium text-muted sm:grid" aria-hidden>
+          <span>Criterion</span>
+          <span>Weight %</span>
+          <span>Max score</span>
+          <span>Min score</span>
+          <span />
+        </div>
+        {items.map((it, i) => (
+          <div key={i} className="grid grid-cols-3 gap-3 border-t border-hairline pt-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_96px_96px_96px_36px] sm:border-t-0 sm:pt-0">
+            <label className="col-span-3 grid gap-1 sm:col-span-1">
+              <span className="text-sm text-muted sm:sr-only">Criterion</span>
+              <Input value={it.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="For example: Subject knowledge" />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-sm text-muted sm:sr-only">Weight %</span>
+              <Input placeholder="25" type="number" inputMode="numeric" min={0} max={100} value={it.weight} onChange={(e) => update(i, { weight: Number(e.target.value) })} />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-sm text-muted sm:sr-only">Max score</span>
+              <Input placeholder="10" type="number" inputMode="numeric" min={1} value={it.maxScore} onChange={(e) => update(i, { maxScore: Number(e.target.value) })} />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-sm text-muted sm:sr-only">Min score</span>
+              <Input placeholder="0" type="number" inputMode="numeric" min={0} value={it.minScore} onChange={(e) => update(i, { minScore: Number(e.target.value) })} />
+            </label>
+            <div className="col-span-3 flex justify-end sm:col-span-1">
+              <button
+                type="button"
+                aria-label={`Remove ${it.label || "criterion"}`}
+                onClick={() => setItems((xs) => xs.filter((_, n) => n !== i))}
+                className="inline-flex size-9 items-center justify-center rounded-lg text-muted hover:bg-off hover:text-danger"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+        {items.length === 0 && <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-base text-muted">No criteria for this round yet.</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="secondary" size="sm" onClick={() => setItems((xs) => [...xs, { key: "", label: "", weight: 0, maxScore: 10, minScore: 0 }])}>
           <Plus aria-hidden /> Add a criterion
         </Button>
-        <p className={cn("text-[15px] font-semibold tabular-nums", items.length && total !== 100 ? "text-danger" : "text-success")}>
+        <p className={cn("text-base font-semibold tabular-nums", items.length && total !== 100 ? "text-danger" : "text-success")}>
           Weights total {total} of 100
         </p>
       </div>

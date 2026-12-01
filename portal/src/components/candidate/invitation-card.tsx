@@ -13,18 +13,19 @@ import { Field, Textarea } from "@/components/ui/field";
 type Event = typeof eventsTable.$inferSelect;
 
 /** An interview, faculty talk or second-round invitation, with the candidate's reply (F3). */
-export function InvitationCard({ event, positionTitle, timezone }: { event: Event; positionTitle: string; timezone: string }) {
+/** `embedded` drops the card frame so it can sit inside a list on the dashboard. */
+export function InvitationCard({ event, positionTitle, timezone, embedded }: { event: Event; positionTitle: string; timezone: string; embedded?: boolean }) {
   const open = !["cancelled", "completed", "declined"].includes(event.status) && event.startsAt > new Date().toISOString();
   return (
-    <article className="rounded-[10px] border border-line bg-white p-5">
+    <article className={embedded ? "" : "rounded-xl border border-line bg-white p-5"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted">{ROUND_LABELS[event.round]}</p>
-          <p className="text-lg font-semibold">{positionTitle}</p>
+          <p className="text-[15px] font-semibold">{positionTitle}</p>
         </div>
         <EventStatusBadge status={event.status} />
       </div>
-      <dl className="mt-3 grid gap-2 text-[15px]">
+      <dl className="mt-3 grid gap-2 text-base">
         <div>
           <dt className="sr-only">When</dt>
           <dd className="font-semibold">{formatDual(event.startsAt, timezone)}</dd>
@@ -93,10 +94,10 @@ export function InvitationCard({ event, positionTitle, timezone }: { event: Even
         </div>
       )}
       {open && (
-        <ActionForm action={respondToEventAction} className="mt-4 border-t border-line pt-4">
+        <ActionForm action={respondToEventAction} className="mt-4 border-t border-hairline pt-4">
           <input type="hidden" name="eventId" value={event.id} />
           <Field label="Note to HR" htmlFor={`note-${event.id}`} hint="Needed if you ask for another time: say which days and times suit you.">
-            <Textarea id={`note-${event.id}`} name="note" rows={2} />
+            <Textarea placeholder="Optional. If asking for another time, say which days suit you" id={`note-${event.id}`} name="note" rows={2} />
           </Field>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {event.status !== "confirmed" && (

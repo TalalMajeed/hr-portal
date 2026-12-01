@@ -1,88 +1,189 @@
-import Link from "next/link";
-import { and, asc, eq, gt } from "drizzle-orm";
-import { ArrowRight } from "lucide-react";
+import Image from "next/image";
+import { and, asc, eq, gt, ilike, lte, or, sql } from "drizzle-orm";
+import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { adverts, positions } from "@/lib/db/schema";
-import { formatDate } from "@/lib/format";
-import { ButtonLink } from "@/components/ui/button";
-import { LinkCard } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { getUser } from "@/lib/auth";
+import { DEPARTMENTS, ROLE_HOME } from "@/lib/constants";
+import { formatDate, relativeDays } from "@/lib/format";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input, Select } from "@/components/ui/field";
+import { Pagination } from "@/components/ui/pagination";
+import { PositionCard } from "@/components/careers/position-card";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const open = (await db
+const PAGE_SIZE = 9;
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+
+export default async function HomePage({ searchParams }: PageProps<"/">) {
+  const sp = await searchParams;
+  const q = one(sp.q).trim();
+  const dept = one(sp.dept);
+  const type = one(sp.type);
+  const closes = one(sp.closes);
+  const now = new Date();
+  const user = await getUser();
+
+  const where = [eq(adverts.status, "published"), gt(adverts.closingAt, now.toISOString())];
+  if (q) where.push(or(ilike(positions.title, `%${q}%`), ilike(positions.department, `%${q}%`), ilike(positions.discipline, `%${q}%`))!);
+  if (dept) where.push(eq(positions.department, dept));
+  if (type === "faculty" || type === "administrative") where.push(eq(positions.type, type));
+  if (closes === "7" || closes === "30") where.push(lte(adverts.closingAt, new Date(now.getTime() + Number(closes) * 86_400_000).toISOString()));
+  const filtered = !!(q || dept || type || closes);
+
+  const total =
+    (
+      await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(adverts)
+        .innerJoin(positions, eq(positions.id, adverts.positionId))
+        .where(and(...where))
+    )[0]?.n ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(one(sp.page), 10) || 1));
+  const rows = await db
     .select({ p: positions, a: adverts })
     .from(adverts)
     .innerJoin(positions, eq(positions.id, adverts.positionId))
-    .where(and(eq(adverts.status, "published"), gt(adverts.closingAt, new Date().toISOString())))
-    .orderBy(asc(adverts.closingAt))
-    .limit(6)
-    );
+    .where(and(...where))
+    .orderBy(asc(adverts.closingAt), asc(positions.id))
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
+
+  const hrefFor = (n: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (dept) params.set("dept", dept);
+    if (type) params.set("type", type);
+    if (closes) params.set("closes", closes);
+    if (n > 1) params.set("page", String(n));
+    const qs = params.toString();
+    return `/${qs ? `?${qs}` : ""}#positions`;
+  };
+  const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(total, page * PAGE_SIZE);
 
   return (
     <>
-      <section className="bg-teal-dark text-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          <h1 className="max-w-[18ch] font-serif text-[36px] font-semibold leading-tight tracking-tight sm:text-[52px]">Work at Daanish University</h1>
-          <p className="mt-5 max-w-[58ch] text-[17px] leading-[1.7] text-white/90 sm:text-lg">
+      <section className="relative isolate overflow-hidden bg-[#1b2a30] text-white">
+        <Image src="/campus.jpg" alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[center_40%]" />
+        <div className="absolute inset-0 -z-10 bg-[#0b1418]/65" aria-hidden />
+        <div className="mx-auto flex max-w-6xl flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-24">
+          <h1 className="max-w-[20ch] text-4xl font-semibold tracking-tight sm:text-5xl">Work at Daanish University</h1>
+          <p className="mt-4 max-w-[58ch] text-lg text-white/85">
             Join a new university built for scientific excellence and STEAM education. We are hiring founding faculty across the disciplines and the people who
             run the university behind them.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href="/careers" variant="light">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <ButtonLink href="#positions" variant="light">
               See open positions
             </ButtonLink>
-            <ButtonLink href="/register" variant="inverse">
-              Create an account
-            </ButtonLink>
+            {user ? (
+              <ButtonLink href={ROLE_HOME[user.role]} variant="inverse">
+                My dashboard
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/register" variant="inverse">
+                Create an account
+              </ButtonLink>
+            )}
           </div>
         </div>
       </section>
 
-      <section className="bg-white py-10 sm:py-14">
+      <section id="positions" className="scroll-mt-14 bg-off py-10 sm:py-14">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-serif text-[30px] font-semibold tracking-tight sm:text-[36px]">Open positions</h2>
-            <Link href="/careers" className="inline-flex items-center gap-1 text-[15px] font-semibold no-underline">
-              All positions <ArrowRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-          {open.length === 0 ? (
-            <p className="mt-6 text-muted">There are no open positions right now. Check back soon.</p>
+          <h2 className="sr-only">Open positions</h2>
+
+          <form
+            method="get"
+            action="/#positions"
+            role="search"
+            className="grid gap-4 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[2fr_1.4fr_1fr_1fr_auto] lg:items-end"
+          >
+            <Field label="Search" htmlFor="q">
+              <Input id="q" name="q" type="search" placeholder="Title or subject" defaultValue={q} />
+            </Field>
+            <Field label="Department" htmlFor="dept">
+              <Select id="dept" name="dept" defaultValue={dept}>
+                <option value="">All departments</option>
+                {DEPARTMENTS.map((d) => (
+                  <option key={d.name} value={d.name}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Category" htmlFor="type">
+              <Select id="type" name="type" defaultValue={type}>
+                <option value="">All</option>
+                <option value="faculty">Faculty</option>
+                <option value="administrative">Administrative</option>
+              </Select>
+            </Field>
+            <Field label="Closing" htmlFor="closes">
+              <Select id="closes" name="closes" defaultValue={closes}>
+                <option value="">Any date</option>
+                <option value="7">Within 7 days</option>
+                <option value="30">Within 30 days</option>
+              </Select>
+            </Field>
+            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-1">
+              <Button type="submit">
+                <Search aria-hidden /> Search
+              </Button>
+              {filtered && (
+                <ButtonLink href="/#positions" variant="ghost">
+                  Clear
+                </ButtonLink>
+              )}
+            </div>
+          </form>
+
+          {total > 0 && (filtered || pages > 1) && (
+            <p className="mt-4 text-base text-muted" aria-live="polite">
+              {pages > 1 ? `Showing ${from} to ${to} of ${total} positions` : `${total} ${total === 1 ? "position" : "positions"}`}
+              {filtered ? " for these filters" : ""}
+            </p>
+          )}
+
+          {rows.length === 0 ? (
+            <div className="mt-6">
+              <EmptyState
+                title={filtered ? "No positions match these filters" : "No open positions right now"}
+                action={
+                  filtered ? (
+                    <ButtonLink href="/#positions" variant="secondary">
+                      Show all positions
+                    </ButtonLink>
+                  ) : undefined
+                }
+              >
+                {filtered ? "Try another department or a wider closing date." : "New positions are posted here first. Check back soon."}
+              </EmptyState>
+            </div>
           ) : (
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {open.map(({ p, a }) => (
+              {rows.map(({ p, a }) => (
                 <li key={p.id}>
-                  <LinkCard href={`/careers/${p.code}`} className="h-full">
-                    <Badge tone={p.type === "faculty" ? "teal" : "sand"}>{p.type === "faculty" ? "Faculty" : "Administrative"}</Badge>
-                    <p className="mt-3 text-lg font-semibold leading-snug">{p.title}</p>
-                    <p className="mt-1 text-[15px] text-muted">{p.department}</p>
-                    <p className="mt-3 text-[15px] text-muted">Closes {formatDate(a.closingAt)}</p>
-                  </LinkCard>
+                  <PositionCard
+                    code={p.code}
+                    title={p.title}
+                    type={p.type}
+                    department={p.department}
+                    grade={p.grade}
+                    posts={p.posts}
+                    closing={formatDate(a.closingAt)}
+                    closingRelative={relativeDays(a.closingAt)}
+                  />
                 </li>
               ))}
             </ul>
           )}
-        </div>
-      </section>
 
-      <section className="bg-tint py-10 sm:py-14">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 className="font-serif text-[30px] font-semibold tracking-tight sm:text-[36px]">How to apply</h2>
-          <ol className="mt-6 grid gap-4 md:grid-cols-3">
-            {[
-              ["Create your profile", "Register once with your email and mobile number. Your profile, qualifications and documents are reused for every application."],
-              ["Apply to a post", "Pick a position, answer any questions and submit before the closing date. You'll get an application number and an email."],
-              ["Track every step", "Your dashboard shows each application's status, interview invitations and messages from DU HR."],
-            ].map(([title, body], i) => (
-              <li key={title} className="rounded-[10px] border border-line bg-white p-5">
-                <span className="inline-flex size-8 items-center justify-center rounded-full bg-teal text-[15px] font-semibold text-white">{i + 1}</span>
-                <p className="mt-3 text-lg font-semibold">{title}</p>
-                <p className="mt-1 text-[15px] text-muted">{body}</p>
-              </li>
-            ))}
-          </ol>
+          <Pagination page={page} pages={pages} hrefFor={hrefFor} className="mt-8" />
         </div>
       </section>
     </>

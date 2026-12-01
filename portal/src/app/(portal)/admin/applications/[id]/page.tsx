@@ -40,7 +40,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Checkbox, Field, FormGrid, Input, Select, Textarea } from "@/components/ui/field";
-import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { Star } from "lucide-react";
+import { TableCard, TD, TH, THead, TR } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { ApplicationStatusBadge, EligibilityBadge, EventStatusBadge, ListStatusBadge } from "@/components/ui/status-badge";
@@ -151,7 +152,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               {app.eligibility?.items.length ? (
                 <ul className="grid gap-2">
                   {app.eligibility.items.map((i) => (
-                    <li key={i.key} className="flex flex-wrap items-start justify-between gap-2 rounded-[4px] border border-line px-3 py-2.5">
+                    <li key={i.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-line px-3 py-2.5">
                       <span className="min-w-0">
                         <span className="block font-medium">{i.label}</span>
                         <span className="block text-sm text-muted">{i.note}</span>
@@ -182,7 +183,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                     </Select>
                   </Field>
                   <Field label="Reason" htmlFor="ov-reason">
-                    <Input id="ov-reason" name="reason" defaultValue={app.overrideReason} />
+                    <Input placeholder="Say why, briefly" id="ov-reason" name="reason" defaultValue={app.overrideReason} />
                   </Field>
                 </FormGrid>
                 <div>
@@ -194,46 +195,62 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader
+          <section className="overflow-hidden rounded-xl border border-line bg-white">
+            <TableCard
+              className="rounded-none border-0"
+              icon={<Star />}
               title="Reviewer scores"
               description={totals.length ? `Average ${round1(average(totals))} out of 100 · spread ${round1(spread(totals))} from ${totals.length} review${totals.length === 1 ? "" : "s"}` : "No reviews submitted yet."}
-            />
-            <CardBody className="grid gap-4">
+              minWidth={reviews.length > 0 ? 200 + reviews.length * 150 : undefined}
+            >
               {reviews.length > 0 && (
-                <Table>
+                <>
                   <THead>
                     <tr>
-                      <TH>Reviewer</TH>
-                      {items.map((i) => (
-                        <TH key={i.key} className="text-right">
-                          {i.label}
+                      <TH>Criterion</TH>
+                      {reviews.map((r) => (
+                        <TH key={r.ra.id} className="whitespace-normal text-right">
+                          <span className="block text-ink">{r.reviewer.name}</span>
+                          <span className="block font-normal">{r.ra.submittedAt ? `Submitted ${formatShortDate(r.ra.submittedAt)}` : "Not submitted"}</span>
                         </TH>
                       ))}
-                      <TH className="text-right">Total</TH>
                     </tr>
                   </THead>
                   <tbody>
-                    {reviews.map((r) => (
-                      <TR key={r.ra.id}>
-                        <TD className="min-w-40">
-                          <p className="font-medium">{r.reviewer.name}</p>
-                          <p className="text-sm text-muted">{r.ra.submittedAt ? `Submitted ${formatShortDate(r.ra.submittedAt)}` : "Not submitted"}</p>
-                          {r.ra.remarks && <p className="mt-1 text-[15px]">{r.ra.remarks}</p>}
-                        </TD>
-                        {items.map((i) => (
-                          <TD key={i.key} className="text-right tabular-nums">
+                    {items.map((i) => (
+                      <TR key={i.key}>
+                        <TD>{i.label}</TD>
+                        {reviews.map((r) => (
+                          <TD key={r.ra.id} className="whitespace-nowrap text-right tabular-nums">
                             {r.ra.scores[i.key] ?? "-"}
                             <span className="text-muted">/{i.maxScore}</span>
                           </TD>
                         ))}
-                        <TD className="text-right font-semibold tabular-nums">{r.ra.submittedAt ? round1(weightedTotal(r.ra.scores, items)) : "-"}</TD>
                       </TR>
                     ))}
+                    <TR className="bg-off/60">
+                      <TD className="font-semibold">Weighted total out of 100</TD>
+                      {reviews.map((r) => (
+                        <TD key={r.ra.id} className="text-right font-semibold tabular-nums">
+                          {r.ra.submittedAt ? round1(weightedTotal(r.ra.scores, items)) : "-"}
+                        </TD>
+                      ))}
+                    </TR>
+                    {reviews.some((r) => r.ra.remarks) && (
+                      <TR>
+                        <TD className="text-muted">Remarks</TD>
+                        {reviews.map((r) => (
+                          <TD key={r.ra.id} className="min-w-40 text-right text-sm">
+                            {r.ra.remarks || <span className="text-muted">None</span>}
+                          </TD>
+                        ))}
+                      </TR>
+                    )}
                   </tbody>
-                </Table>
+                </>
               )}
-              <ActionForm action={assignReviewerAction} className="flex flex-wrap items-end gap-3">
+            </TableCard>
+            <ActionForm action={assignReviewerAction} className="flex flex-wrap items-end gap-3 border-t border-line px-4 py-3">
                 <input type="hidden" name="applicationId" value={app.id} />
                 <Field label="Assign another reviewer" htmlFor="as-reviewer" className="min-w-56 flex-1">
                   <Select id="as-reviewer" name="reviewerId">
@@ -247,8 +264,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                 </Field>
                 <SubmitButton variant="secondary">Assign</SubmitButton>
               </ActionForm>
-            </CardBody>
-          </Card>
+          </section>
 
           {sessions.length > 0 && (
             <Card>
@@ -259,7 +275,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 sm:px-6">
                       <span>
                         <span className="block font-medium">{ROUND_LABELS[s.round]}</span>
-                        <span className="block text-[15px] text-muted">{formatDual(s.startsAt, tz)}</span>
+                        <span className="block text-base text-muted">{formatDual(s.startsAt, tz)}</span>
                       </span>
                       <EventStatusBadge status={s.status} />
                     </li>
@@ -290,7 +306,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                   </Select>
                 </Field>
                 <Field label="Message to the candidate" htmlFor="st-note">
-                  <Textarea id="st-note" name="note" rows={2} />
+                  <Textarea placeholder="Optional message to the candidate" id="st-note" name="note" rows={2} />
                 </Field>
                 <Checkbox name="notify" defaultChecked label="Email the candidate" />
                 <div>
@@ -309,7 +325,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                   </Select>
                 </Field>
                 <Field label="Reason (HR only)" htmlFor="ls-reason">
-                  <Input id="ls-reason" name="reason" defaultValue={app.listReason} />
+                  <Input placeholder="Visible to HR only" id="ls-reason" name="reason" defaultValue={app.listReason} />
                 </Field>
                 <div>
                   <SubmitButton size="sm" variant="secondary">
@@ -326,7 +342,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               <ActionForm action={addNoteAction} className="grid gap-3" resetOnSuccess>
                 <input type="hidden" name="applicationId" value={app.id} />
                 <Field label="Add a remark" htmlFor="note-body">
-                  <Textarea id="note-body" name="body" rows={3} required />
+                  <Textarea placeholder="Visible to staff only" id="note-body" name="body" rows={3} required />
                 </Field>
                 <div>
                   <SubmitButton size="sm">Add remark</SubmitButton>
@@ -335,8 +351,8 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               {notes.length > 0 && (
                 <ul className="grid gap-3">
                   {notes.map(({ n, by }) => (
-                    <li key={n.id} className="rounded-[4px] bg-off px-3 py-2.5">
-                      <p className="whitespace-pre-line text-[15px]">{n.body}</p>
+                    <li key={n.id} className="rounded-lg bg-off px-3 py-2.5">
+                      <p className="whitespace-pre-line text-base">{n.body}</p>
                       <p className="mt-1 text-sm text-muted">
                         {by}, {formatDateTime(n.createdAt)}
                       </p>
@@ -353,7 +369,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               <ActionForm action={setRejectionAction} className="grid gap-3">
                 <input type="hidden" name="applicationId" value={app.id} />
                 <Field label="Reason" htmlFor="rj-reason">
-                  <Textarea id="rj-reason" name="reason" rows={2} defaultValue={app.rejectionReason} />
+                  <Textarea placeholder="Say why, briefly" id="rj-reason" name="reason" rows={2} defaultValue={app.rejectionReason} />
                 </Field>
                 <Checkbox name="share" defaultChecked={app.shareRejectionReason} label="Share this reason with the candidate" />
                 <div>
@@ -374,9 +390,9 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                     const doc = fulfilledDocs.find((d) => d.id === r.documentId);
                     return (
                       <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[15px]">{r.label}</span>
+                        <span className="text-base">{r.label}</span>
                         {doc ? (
-                          <a href={`/api/files/${doc.id}`} target="_blank" rel="noreferrer" className="text-[15px]">
+                          <a href={`/api/files/${doc.id}`} target="_blank" rel="noreferrer" className="text-base">
                             Uploaded: {doc.filename}
                           </a>
                         ) : (
@@ -390,7 +406,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               <ActionForm action={requestDocumentAction} className="grid gap-3" resetOnSuccess>
                 <input type="hidden" name="applicationId" value={app.id} />
                 <Field label="Document needed" htmlFor="dr-label" hint="For example: attested PhD degree">
-                  <Input id="dr-label" name="label" required />
+                  <Input placeholder="For example: Teaching portfolio" id="dr-label" name="label" required />
                 </Field>
                 <div>
                   <SubmitButton size="sm" variant="secondary">
@@ -416,7 +432,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                   </Select>
                 </Field>
                 <Field label="Label" htmlFor="sf-label">
-                  <Input id="sf-label" name="label" />
+                  <Input placeholder="For example: Teaching portfolio" id="sf-label" name="label" />
                 </Field>
                 <Field label="File" htmlFor="sf-file" hint="PDF, JPG or PNG">
                   <Input id="sf-file" name="file" type="file" accept={ACCEPT_ATTR} required className="py-2" />
@@ -436,7 +452,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
               <ol className="grid gap-3">
                 {history.map(({ h, by }) => (
                   <li key={h.id} className="border-l-2 border-teal pl-3">
-                    <p className="text-[15px] font-medium">{APPLICATION_STATUS[h.toStatus as keyof typeof APPLICATION_STATUS]?.label ?? h.toStatus}</p>
+                    <p className="text-base font-medium">{APPLICATION_STATUS[h.toStatus as keyof typeof APPLICATION_STATUS]?.label ?? h.toStatus}</p>
                     <p className="text-sm text-muted">
                       {formatDateTime(h.createdAt)}
                       {by ? `, ${by}` : ""}

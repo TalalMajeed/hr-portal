@@ -137,6 +137,8 @@ export const users = pgTable(
     resetToken: text("reset_token"),
     resetExpires: text("reset_expires"),
     twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /** When the user last opened the notifications menu; newer messages count as unread. */
+    notificationsSeenAt: text("notifications_seen_at"),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },

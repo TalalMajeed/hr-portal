@@ -10,7 +10,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
       <h2 className="text-lg font-semibold">
         {n}. {title}
       </h2>
-      <div className="mt-3 text-[15px] leading-relaxed">{children}</div>
+      <div className="mt-3 text-base leading-relaxed">{children}</div>
     </section>
   );
 }
@@ -73,7 +73,7 @@ export function BoardPackView({ pack }: { pack: BoardPack }) {
             {pack.runs.length > 0 && <p className="mt-1">Ran in: {pack.runs.map((r) => `${r.channel} (${formatShortDate(r.runDate)})`).join("; ")}.</p>}
             <details className="mt-3 print:open">
               <summary className="cursor-pointer font-semibold text-teal print:hidden">Show the ad text</summary>
-              <p className="mt-2 whitespace-pre-line rounded-[4px] border border-line bg-off p-4">{advert.body}</p>
+              <p className="mt-2 whitespace-pre-line rounded-lg border border-line bg-off p-4">{advert.body}</p>
             </details>
           </>
         ) : (
@@ -128,8 +128,8 @@ export function BoardPackView({ pack }: { pack: BoardPack }) {
         {candidates.length === 0 ? (
           <p className="text-muted">No candidates evaluated yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-[4px] border border-line">
-            <table className="w-full min-w-[560px] text-left text-[15px]">
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full min-w-[560px] text-left text-base">
               <thead className="border-b border-line bg-off">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Candidate</th>

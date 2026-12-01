@@ -36,7 +36,7 @@ export function ConfirmButton({
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <span className="text-[15px] text-ink">{question}</span>
+      <span className="text-base text-ink">{question}</span>
       <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant === "danger" ? "danger" : "primary", size)} autoFocus>
         {pending ? "Working…" : confirmText}
       </button>

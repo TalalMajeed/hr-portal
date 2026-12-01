@@ -42,9 +42,9 @@ export function ConsensusForm({
         <ol className="grid gap-2">
           {sorted.filter((r) => order.includes(r.appId)).map((r, i) => (
             <li key={r.appId} className="flex items-center gap-3">
-              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-teal text-[15px] font-semibold text-white">{i + 1}</span>
+              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-teal text-base font-semibold text-white">{i + 1}</span>
               <span className="font-medium">{r.name}</span>
-              {r.total !== null && <span className="text-[15px] text-muted">average {round1(r.total)}</span>}
+              {r.total !== null && <span className="text-base text-muted">average {round1(r.total)}</span>}
             </li>
           ))}
         </ol>
@@ -59,31 +59,32 @@ export function ConsensusForm({
           <input type="hidden" name="positionId" value={positionId} />
           <input type="hidden" name="round" value={round} />
           <fieldset className="grid gap-2">
-            <legend className="mb-1 text-[15px] font-medium">Final ranking (1 is the strongest; leave blank to leave someone out)</legend>
+            <legend className="mb-1 text-base font-medium">Final ranking (1 is the strongest; leave blank to leave someone out)</legend>
             {sorted.map((r) => {
               const idx = order.indexOf(r.appId);
               return (
-                <label key={r.appId} className="flex items-center justify-between gap-3 rounded-[4px] border border-line bg-white px-3 py-2">
+                <label key={r.appId} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-white px-3 py-2">
                   <span className="min-w-0">
                     <span className="block font-medium">{r.name}</span>
                     <span className="block text-sm text-muted">{r.total !== null ? `Average ${round1(r.total)} out of 100` : "No scores yet"}</span>
                   </span>
                   <input
                     type="number"
+                    placeholder="Rank"
                     name={`rank_${r.appId}`}
                     min={1}
                     max={rows.length}
                     inputMode="numeric"
                     aria-label={`Rank for ${r.name}`}
                     defaultValue={idx >= 0 ? idx + 1 : (r.rank ?? "")}
-                    className="h-11 w-16 shrink-0 rounded-[4px] border border-line text-center text-base tabular-nums focus:border-teal focus:outline-none"
+                    className="h-11 w-16 shrink-0 rounded-lg border border-line text-center text-base tabular-nums focus:border-teal focus:outline-none"
                   />
                 </label>
               );
             })}
           </fieldset>
           <Field label="Consensus note" htmlFor={`cn-${round}`} hint="The panel's agreed view, with reasons">
-            <Textarea id={`cn-${round}`} name="note" rows={4} defaultValue={existing?.note} />
+            <Textarea placeholder="How the panel reached its ranking" id={`cn-${round}`} name="note" rows={4} defaultValue={existing?.note} />
           </Field>
           <div>
             <SubmitButton variant="secondary">Save consensus</SubmitButton>

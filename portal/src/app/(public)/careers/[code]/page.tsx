@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { CircleCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Banknote, CalendarClock, CircleCheck, ClipboardCheck, FileText, GraduationCap, UserPlus, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
 import { getDoc } from "@/lib/positions";
 import { advertIsOpen, postByCode } from "@/lib/candidate";
+import { withNext } from "@/lib/return-to";
 import { documentKindLabel } from "@/lib/constants";
 import { formatDateTime, relativeDays } from "@/lib/format";
 import { ButtonLink } from "@/components/ui/button";
@@ -50,40 +52,53 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
 
   const applyHref = `/me/apply/${p.code}`;
   const applyAction = !open ? null : !user ? (
-    <ButtonLink href={`/login?next=${encodeURIComponent(applyHref)}`}>Sign in to apply</ButtonLink>
+    <div className="grid gap-2.5">
+      <ButtonLink href={withNext("/register", applyHref)} className="w-full">
+        <UserPlus aria-hidden /> Sign up to apply
+      </ButtonLink>
+      <p className="text-center text-sm text-muted">
+        Already have an account? <Link href={withNext("/login", applyHref)}>Sign in</Link>
+      </p>
+    </div>
   ) : user.role !== "candidate" ? (
-    <p className="text-[15px] text-muted">Staff and agency accounts can&apos;t apply. Sign in with a candidate account.</p>
+    <p className="text-base text-muted">Staff and agency accounts can&apos;t apply. Sign in with a candidate account.</p>
   ) : mine && mine.status !== "draft" ? (
-    <ButtonLink href={`/me/applications/${mine.id}`} variant="secondary">
+    <ButtonLink href={`/me/applications/${mine.id}`} variant="secondary" className="w-full">
       View your application
     </ButtonLink>
   ) : (
-    <ButtonLink href={applyHref}>{mine ? "Continue your application" : "Apply"}</ButtonLink>
+    <ButtonLink href={applyHref} className="w-full">
+      {mine ? "Continue your application" : "Apply now"}
+    </ButtonLink>
   );
 
   return (
-    <div className="bg-off">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[1fr_320px]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-2">
-            <Badge tone={p.type === "faculty" ? "teal" : "sand"}>{p.type === "faculty" ? "Faculty" : "Administrative"}</Badge>
-            <Badge>{p.code}</Badge>
-          </div>
-          <h1 className="mt-3 font-serif text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">{p.title}</h1>
-          <p className="mt-2 text-[17px] text-muted">{p.department}</p>
+    <div className="flex-1 bg-off">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <Link href="/#positions" className="inline-flex items-center gap-1.5 text-base font-medium text-muted no-underline hover:text-ink">
+          <ArrowLeft className="size-4" aria-hidden /> All open positions
+        </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Badge tone={p.type === "faculty" ? "teal" : "sand"}>{p.type === "faculty" ? "Faculty" : "Administrative"}</Badge>
+          <Badge>{p.code}</Badge>
+        </div>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{p.title}</h1>
+        <p className="mt-1.5 text-lg text-muted">{p.department}</p>
 
-          {!open && (
-            <Notice tone="warning" title="This position is closed" className="mt-6">
-              It no longer takes applications. See the other open positions on the careers page.
-            </Notice>
-          )}
+        {!open && (
+          <Notice tone="warning" title="This position is closed" className="mt-6">
+            It no longer takes applications. <Link href="/#positions">See the open positions</Link>.
+          </Notice>
+        )}
 
-          <div className="mt-6 grid gap-6">
+        {/* The summary card starts level with the first card, so both columns share a top edge. */}
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid min-w-0 gap-6">
             <Card>
-              <CardHeader title="About the role" />
+              <CardHeader title="About the role" icon={<FileText />} />
               <CardBody className="grid gap-5">
                 {jd?.summary && <p>{jd.summary}</p>}
-                <div className="whitespace-pre-line text-[15px] text-muted">{a.body}</div>
+                <div className="whitespace-pre-line text-base text-muted">{a.body}</div>
                 {!!jd?.duties.length && (
                   <div>
                     <h2 className="mb-2 font-semibold">Duties</h2>
@@ -117,7 +132,7 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
 
             {jd && (
               <Card>
-                <CardHeader title="Qualifications and experience" />
+                <CardHeader title="Qualifications and experience" icon={<GraduationCap />} />
                 <CardBody className="grid gap-5">
                   {!!jd.requiredQualifications.length && (
                     <div>
@@ -153,11 +168,11 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
 
             {!!criteria?.items.length && (
               <Card>
-                <CardHeader title="Eligibility criteria" description="Mandatory criteria are checked when you submit." />
+                <CardHeader title="Eligibility criteria" description="Mandatory criteria are checked when you submit." icon={<ClipboardCheck />} />
                 <CardBody className="p-0 sm:p-0">
                   <ul className="divide-y divide-line">
                     {criteria.items.map((c) => (
-                      <li key={c.key} className="flex flex-wrap items-start justify-between gap-2 px-5 py-3 sm:px-6">
+                      <li key={c.key} className="flex flex-wrap items-start justify-between gap-2 px-5 py-3">
                         <span className="min-w-0">{c.label}</span>
                         <Badge tone={c.mandatory ? "teal" : "neutral"}>{c.mandatory ? "Mandatory" : "Desirable"}</Badge>
                       </li>
@@ -167,42 +182,52 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
               </Card>
             )}
           </div>
-        </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <Card>
-            <CardBody className="grid gap-4">
-              <dl className="grid gap-3 text-[15px]">
-                <div>
-                  <dt className="text-sm text-muted">Grade or pay scale</dt>
-                  <dd className="font-semibold">{p.grade}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">Vacancies</dt>
-                  <dd className="font-semibold">{p.posts}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">Closing date</dt>
-                  <dd className="font-semibold">{formatDateTime(a.closingAt)} PKT</dd>
-                  {open && <dd className="text-muted">Closes {relativeDays(a.closingAt)}</dd>}
-                </div>
-              </dl>
-              {!!jd?.requiredDocuments.length && (
-                <div>
-                  <p className="text-sm text-muted">Documents you&apos;ll need</p>
-                  <ul className="mt-1 grid gap-1 text-[15px]">
-                    {jd.requiredDocuments.map((d) => (
-                      <li key={d} className="flex items-center gap-2">
-                        <CircleCheck className="size-4 text-teal" aria-hidden /> {documentKindLabel(d)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {applyAction}
-            </CardBody>
-          </Card>
-        </aside>
+          <aside className="lg:sticky lg:top-20">
+            <Card>
+              <CardHeader title="At a glance" icon={<CalendarClock />} />
+              <CardBody className="grid gap-4">
+                <dl className="grid gap-3 text-base">
+                  <div className="flex gap-3">
+                    <Banknote className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                    <div>
+                      <dt className="text-sm text-muted">Grade or pay scale</dt>
+                      <dd className="font-semibold">{p.grade}</dd>
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                    <div>
+                      <dt className="text-sm text-muted">Vacancies</dt>
+                      <dd className="font-semibold">{p.posts}</dd>
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                    <div>
+                      <dt className="text-sm text-muted">Closing date</dt>
+                      <dd className="font-semibold">{formatDateTime(a.closingAt)} PKT</dd>
+                      {open && <dd className="text-muted">Closes {relativeDays(a.closingAt)}</dd>}
+                    </div>
+                  </div>
+                </dl>
+                {!!jd?.requiredDocuments.length && (
+                  <div className="border-t border-hairline pt-4">
+                    <p className="text-sm text-muted">Documents you&apos;ll need</p>
+                    <ul className="mt-1.5 grid gap-1.5 text-base">
+                      {jd.requiredDocuments.map((d) => (
+                        <li key={d} className="flex items-center gap-2">
+                          <CircleCheck className="size-4 shrink-0 text-teal" aria-hidden /> {documentKindLabel(d)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {applyAction && <div className="border-t border-hairline pt-4">{applyAction}</div>}
+              </CardBody>
+            </Card>
+          </aside>
+        </div>
       </div>
     </div>
   );

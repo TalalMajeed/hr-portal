@@ -20,7 +20,7 @@ export default async function PrintAdvert({ params }: PageProps<"/print/advert/[
   await audit(user.id, "advert_exported", "position", p.id, "PDF");
   return (
     <Letterhead title={`Vacancy: ${p.title}`} subtitle={`${p.code} · Apply by ${formatDateTime(ad.closingAt)} PKT`} back={`/admin/positions/${p.id}/advert`}>
-      <div className="whitespace-pre-line text-[16px] leading-relaxed">{ad.body}</div>
+      <div className="whitespace-pre-line text-base leading-relaxed">{ad.body}</div>
     </Letterhead>
   );
 }

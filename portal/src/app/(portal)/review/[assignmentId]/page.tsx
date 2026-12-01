@@ -51,7 +51,7 @@ export default async function ReviewPage({ params }: PageProps<"/review/[assignm
             <Card>
               <CardHeader title="Criteria for this post" />
               <CardBody>
-                <ul className="grid gap-1.5 text-[15px]">
+                <ul className="grid gap-1.5 text-base">
                   {criteria.map((c) => (
                     <li key={c.key}>
                       {c.label} <span className="text-muted">({c.mandatory ? "mandatory" : "desirable"})</span>
@@ -72,7 +72,7 @@ export default async function ReviewPage({ params }: PageProps<"/review/[assignm
                 <input type="hidden" name="assignmentId" value={ra.id} />
                 <ScoreFields items={items} scores={ra.scores} disabled={locked} />
                 <Field label="Remarks" htmlFor="remarks">
-                  <Textarea id="remarks" name="remarks" rows={4} defaultValue={ra.remarks} disabled={locked} />
+                  <Textarea placeholder="Notes on your scores" id="remarks" name="remarks" rows={4} defaultValue={ra.remarks} disabled={locked} />
                 </Field>
                 {!locked && (
                   <div className="flex flex-wrap gap-2">

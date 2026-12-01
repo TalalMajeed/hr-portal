@@ -30,7 +30,7 @@ export async function ShortlistApproval({ positionId, shortCount, user }: { posi
       <CardHeader title="Shortlist approval" description={`${shortCount} on the shortlist. The ED approves it before candidates are contacted.`} actions={badge} />
       <CardBody className="grid gap-4">
         {latest && (
-          <p className="text-[15px] text-muted">
+          <p className="text-base text-muted">
             Last update {formatDateTime(latest.a.createdAt)} by {latest.by ?? "system"}
             {latest.a.comment ? `: "${latest.a.comment}"` : ""}
           </p>
@@ -39,7 +39,7 @@ export async function ShortlistApproval({ positionId, shortCount, user }: { posi
           <ActionForm action={shortlistApprovalAction} className="grid gap-3">
             <input type="hidden" name="positionId" value={positionId} />
             <Field label="Comment" htmlFor="sl-comment" hint="Needed when you return it">
-              <Textarea id="sl-comment" name="comment" rows={2} />
+              <Textarea placeholder="Add a comment" id="sl-comment" name="comment" rows={2} />
             </Field>
             <div className="flex flex-wrap gap-2">
               <SubmitButton name="intent" value="approve" pendingText="Approving…">
@@ -57,7 +57,7 @@ export async function ShortlistApproval({ positionId, shortCount, user }: { posi
             <input type="hidden" name="positionId" value={positionId} />
             <input type="hidden" name="intent" value="submit" />
             <Field label="Note for the ED" htmlFor="sl-note">
-              <Textarea id="sl-note" name="comment" rows={2} />
+              <Textarea placeholder="Anything the ED should know" id="sl-note" name="comment" rows={2} />
             </Field>
             <div>
               <SubmitButton pendingText="Sending…" variant={state === "ed_approved" ? "secondary" : "primary"}>

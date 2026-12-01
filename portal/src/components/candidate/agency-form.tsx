@@ -1,13 +1,15 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useState } from "react";
+import { FileUp, GraduationCap, UserPlus, UserRound } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
+import { buttonClass } from "@/components/ui/button";
 import { Field, FormGrid, Input, Select } from "@/components/ui/field";
-import { Notice } from "@/components/ui/notice";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { Modal } from "@/components/ui/modal";
+import { Wizard, type WizardStep } from "@/components/ui/wizard";
 
-/** B6: an agency adds a sourced candidate and their CV. */
-export function AgencyCandidateForm({
+/** B6: an agency adds a sourced candidate and their CV, step by step in a popup. */
+export function AgencyCandidateButton({
   positionId,
   action,
   levels,
@@ -18,63 +20,96 @@ export function AgencyCandidateForm({
   levels: { value: string; label: string }[];
   accept: string;
 }) {
-  const [state, formAction] = useActionState(action, null);
-  const err = state?.fieldErrors ?? {};
-  const formRef = useRef<HTMLFormElement>(null);
-  const msgRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!state) return;
-    if (state.ok) formRef.current?.reset();
-    msgRef.current?.focus();
-  }, [state]);
+  const [open, setOpen] = useState(false);
+
+  const steps: WizardStep[] = [
+    {
+      key: "who",
+      title: "The candidate",
+      description: "Who they are and how DU can reach them.",
+      icon: <UserRound />,
+      content: (
+        <FormGrid>
+          <Field label="Full name" htmlFor="ag-name" required>
+            <Input placeholder="For example: Ayesha Khan" id="ag-name" name="name" required minLength={2} />
+          </Field>
+          <Field label="Mobile number" htmlFor="ag-phone" required>
+            <Input placeholder="+92 300 1234567" id="ag-phone" name="phone" type="tel" inputMode="tel" required />
+          </Field>
+          <Field label="CNIC" htmlFor="ag-cnic" hint="Used to spot duplicates with direct applications">
+            <Input placeholder="12345-1234567-1" id="ag-cnic" name="cnic" inputMode="numeric" />
+          </Field>
+          <Field label="Email" htmlFor="ag-email" hint="Optional. Without it the candidate gets no emails.">
+            <Input placeholder="name@example.com" id="ag-email" name="email" type="email" />
+          </Field>
+        </FormGrid>
+      ),
+    },
+    {
+      key: "background",
+      title: "Background",
+      description: "Their highest qualification and experience, checked against the post's criteria.",
+      icon: <GraduationCap />,
+      content: (
+        <FormGrid>
+          <Field label="Highest degree" htmlFor="ag-degree">
+            <Input id="ag-degree" name="degree" placeholder="For example: MS Supply Chain Management" />
+          </Field>
+          <Field label="Degree level" htmlFor="ag-level">
+            <Select id="ag-level" name="level" defaultValue="5">
+              {levels.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Field of study" htmlFor="ag-field">
+            <Input placeholder="For example: Mathematics" id="ag-field" name="field" />
+          </Field>
+          <Field label="Institution" htmlFor="ag-institution">
+            <Input placeholder="For example: Quaid-i-Azam University" id="ag-institution" name="institution" />
+          </Field>
+          <Field label="Years of relevant experience" htmlFor="ag-years">
+            <Input placeholder="0" id="ag-years" name="years" type="number" min={0} max={50} inputMode="numeric" defaultValue={0} />
+          </Field>
+        </FormGrid>
+      ),
+    },
+    {
+      key: "cv",
+      title: "CV",
+      description: "Attach the candidate's CV.",
+      icon: <FileUp />,
+      content: (
+        <Field label="CV" htmlFor="ag-cv" hint="PDF, JPG or PNG" required>
+          <Input id="ag-cv" name="cv" type="file" accept={accept} required className="h-auto py-2" />
+        </Field>
+      ),
+    },
+  ];
+
   return (
-    <form ref={formRef} action={formAction} className="grid gap-5">
-      <input type="hidden" name="positionId" value={positionId} />
-      <div ref={msgRef} tabIndex={-1} className="outline-none empty:hidden">
-        {state?.error && <Notice tone="error">{state.error}</Notice>}
-        {state?.ok && <Notice tone="success">{state.message}</Notice>}
-      </div>
-      <FormGrid>
-        <Field label="Full name" htmlFor="name" error={err.name} required>
-          <Input id="name" name="name" required aria-invalid={!!err.name} />
-        </Field>
-        <Field label="Mobile number" htmlFor="phone" error={err.phone} required>
-          <Input id="phone" name="phone" type="tel" inputMode="tel" required aria-invalid={!!err.phone} />
-        </Field>
-        <Field label="CNIC" htmlFor="cnic" hint="12345-1234567-1, used to spot duplicates" error={err.cnic}>
-          <Input id="cnic" name="cnic" inputMode="numeric" aria-invalid={!!err.cnic} />
-        </Field>
-        <Field label="Email" htmlFor="email" hint="Optional. Without it the candidate gets no emails." error={err.email}>
-          <Input id="email" name="email" type="email" aria-invalid={!!err.email} />
-        </Field>
-        <Field label="Highest degree" htmlFor="degree">
-          <Input id="degree" name="degree" placeholder="MS Supply Chain Management" />
-        </Field>
-        <Field label="Degree level" htmlFor="level">
-          <Select id="level" name="level" defaultValue="5">
-            {levels.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Field of study" htmlFor="field">
-          <Input id="field" name="field" />
-        </Field>
-        <Field label="Institution" htmlFor="institution">
-          <Input id="institution" name="institution" />
-        </Field>
-        <Field label="Years of relevant experience" htmlFor="years">
-          <Input id="years" name="years" type="number" min={0} max={50} inputMode="numeric" defaultValue={0} />
-        </Field>
-        <Field label="CV" htmlFor="cv" hint="PDF, JPG or PNG" error={err.cv} required>
-          <Input id="cv" name="cv" type="file" accept={accept} required className="h-auto py-2" aria-invalid={!!err.cv} />
-        </Field>
-      </FormGrid>
-      <div>
-        <SubmitButton pendingText="Adding…">Add candidate</SubmitButton>
-      </div>
-    </form>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={buttonClass("primary")}>
+        <UserPlus aria-hidden /> Add a candidate
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        size="lg"
+        icon={<UserPlus />}
+        title="Add a candidate"
+      >
+        <Wizard
+          action={action}
+          steps={steps}
+          hiddenFields={<input type="hidden" name="positionId" value={positionId} />}
+          submitLabel="Add candidate"
+          pendingLabel="Adding…"
+          reviewDescription="Check the details, then add the candidate."
+        />
+      </Modal>
+    </>
   );
 }

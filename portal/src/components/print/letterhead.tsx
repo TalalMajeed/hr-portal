@@ -8,7 +8,7 @@ export function Letterhead({ title, subtitle, children, back }: { title: string;
     <div className="mx-auto w-full max-w-[860px] bg-white px-5 py-6 sm:px-10 sm:py-10 print:max-w-none print:p-0">
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         {back ? (
-          <a href={back} className="text-[15px]">
+          <a href={back} className="text-base">
             Back to the portal
           </a>
         ) : (
@@ -23,8 +23,8 @@ export function Letterhead({ title, subtitle, children, back }: { title: string;
           <p>careers@du.edu.pk · www.du.edu.pk</p>
         </div>
       </header>
-      <h1 className="mt-6 font-serif text-[28px] font-semibold leading-tight">{title}</h1>
-      {subtitle && <div className="mt-1 text-[15px] text-muted">{subtitle}</div>}
+      <h1 className="mt-6 text-2xl font-semibold tracking-tight">{title}</h1>
+      {subtitle && <div className="mt-1 text-base text-muted">{subtitle}</div>}
       <div className="mt-6">{children}</div>
       <footer className="mt-10 border-t border-line pt-3 text-sm text-muted">Generated {new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi" })} PKT from the DU Job Portal.</footer>
     </div>

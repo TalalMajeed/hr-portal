@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -8,6 +8,7 @@ import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { authSessions, users, type Role } from "@/lib/db/schema";
 import { ROLE_HOME } from "@/lib/constants";
+import { PATH_HEADER, withNext } from "@/lib/return-to";
 
 const COOKIE = "du_session";
 const SESSION_DAYS = 7;
@@ -97,7 +98,7 @@ export async function destroySession() {
 /** For pages: redirects to sign-in, or to the user's own home if their role isn't allowed. */
 export async function requireUser(roles?: Role[]) {
   const user = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(withNext("/login", (await headers()).get(PATH_HEADER)));
   if (roles && !roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
   return user;
 }

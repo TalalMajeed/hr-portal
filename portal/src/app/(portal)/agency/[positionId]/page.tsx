@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -10,12 +11,12 @@ import { formatDateTime, formatShortDate } from "@/lib/format";
 import { ACCEPT_ATTR } from "@/lib/uploads";
 import { uploadAgencyCandidateAction } from "@/actions/agency";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { TableCard, TD, TH, THead, TR } from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ApplicationStatusBadge } from "@/components/ui/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
-import { AgencyCandidateForm } from "@/components/candidate/agency-form";
+import { AgencyCandidateButton } from "@/components/candidate/agency-form";
 
 export const metadata: Metadata = { title: "Add candidates" };
 
@@ -39,6 +40,8 @@ export default async function AgencyPositionPage({ params }: PageProps<"/agency/
     .orderBy(desc(applications.id))
     );
 
+  const addButton = <AgencyCandidateButton positionId={p.id} action={uploadAgencyCandidateAction} levels={DEGREE_LEVELS} accept={ACCEPT_ATTR} />;
+
   return (
     <>
       <PageHeader
@@ -46,59 +49,54 @@ export default async function AgencyPositionPage({ params }: PageProps<"/agency/
         title={p.title}
         description={`${p.department} · ${p.grade} · closes ${formatDateTime(a.closingAt)} PKT`}
       />
-      <div className="grid gap-6">
-        {open ? (
-          <Card>
-            <CardHeader title="Add a candidate" description="DU checks each candidate against the post's criteria and for duplicates with direct applications." />
-            <CardBody>
-              <AgencyCandidateForm positionId={p.id} action={uploadAgencyCandidateAction} levels={DEGREE_LEVELS} accept={ACCEPT_ATTR} />
-            </CardBody>
-          </Card>
-        ) : (
+      <div className="grid gap-5">
+        {!open && (
           <Notice tone="warning" title="This position is closed">
             You can no longer add candidates. The ones you added are listed below.
           </Notice>
         )}
-
-        <section aria-labelledby="uploads-h">
-          <h2 id="uploads-h" className="mb-3 text-xl font-semibold">
-            Your candidates ({uploads.length})
-          </h2>
-          {uploads.length === 0 ? (
-            <p className="text-muted">You haven&apos;t added anyone for this position yet.</p>
-          ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Candidate</TH>
-                  <TH>Application number</TH>
-                  <TH>Added</TH>
-                  <TH>Status</TH>
-                </tr>
-              </THead>
-              <tbody>
-                {uploads.map(({ app, candidate }) => (
-                  <TR key={app.id}>
-                    <TD className="min-w-48">
-                      <span className="font-semibold">{candidate.name}</span>
-                      <span className="block text-sm text-muted">{candidate.phone}</span>
-                      {app.duplicateOfId && (
-                        <Badge tone="warning" className="mt-1">
-                          Possible duplicate
-                        </Badge>
-                      )}
-                    </TD>
-                    <TD className="whitespace-nowrap tabular-nums">{app.appNo}</TD>
-                    <TD className="whitespace-nowrap">{formatShortDate(app.submittedAt)}</TD>
-                    <TD>
-                      <ApplicationStatusBadge status={app.status} />
-                    </TD>
-                  </TR>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </section>
+        {uploads.length === 0 ? (
+          <EmptyState title="You haven't added anyone for this position yet" action={open ? addButton : undefined}>
+            Add a candidate with their CV. DU checks each one against the post&apos;s criteria.
+          </EmptyState>
+        ) : (
+          <TableCard
+            icon={<Users />}
+            title={`Your candidates (${uploads.length})`}
+            description="Everyone you have put forward for this position."
+            actions={open ? addButton : undefined}
+            minWidth={560}
+          >
+            <THead>
+              <tr>
+                <TH>Candidate</TH>
+                <TH>Application number</TH>
+                <TH>Added</TH>
+                <TH>Status</TH>
+              </tr>
+            </THead>
+            <tbody>
+              {uploads.map(({ app, candidate }) => (
+                <TR key={app.id}>
+                  <TD className="min-w-48">
+                    <span className="font-semibold">{candidate.name}</span>
+                    <span className="block text-sm text-muted">{candidate.phone}</span>
+                    {app.duplicateOfId && (
+                      <Badge tone="warning" className="mt-1">
+                        Possible duplicate
+                      </Badge>
+                    )}
+                  </TD>
+                  <TD className="whitespace-nowrap tabular-nums">{app.appNo}</TD>
+                  <TD className="whitespace-nowrap">{formatShortDate(app.submittedAt)}</TD>
+                  <TD>
+                    <ApplicationStatusBadge status={app.status} />
+                  </TD>
+                </TR>
+              ))}
+            </tbody>
+          </TableCard>
+        )}
       </div>
     </>
   );

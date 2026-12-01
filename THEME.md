@@ -1,144 +1,112 @@
 # DU Job Portal theme
 
-The portal follows the Daanish University website (https://www.du.edu.pk), so it reads as part of DU. Values below were read from that site's live CSS on November 23, 2026. Use these tokens; don't invent new colours or sizes.
+A modern product UI in Daanish University's colours. The brand teal, sand and logo come from du.edu.pk; the type scale, spacing and components follow a standard product style (compact, neutral, readable), not the marketing site. Use these tokens; don't invent new colours or sizes. They live in `portal/src/app/globals.css`.
 
 ## Logo
 
 - File: `portal/public/du-logo.png` (1057 × 367, transparent PNG, black artwork: Urdu wordmark above "Daanish University").
-- Use it in the header at about 36 to 40 px tall, left-aligned, linking to the home page. Alt text: "Daanish University".
+- Use it in the header at 32 px tall (28 px on phones), left-aligned, linking to the home page. Alt text: "Daanish University".
 - Black artwork only works on light backgrounds. On the dark teal footer, use the text name "Daanish University" (or a white version of the logo if DU supplies one); never recolour the PNG with CSS filters on a busy background.
 
 ## Colours
 
-DU's palette is teal on white with a sand accent.
+Teal is the one accent on a neutral UI.
 
-| Token              | Value     | Use                                                        |
-| ------------------ | --------- | ---------------------------------------------------------- |
-| `du-teal`          | `#008080` | Primary: buttons, links, active nav, focus ring            |
-| `du-teal-dark`     | `#005C5C` | Hover on primary, footer and hero bands, accent text       |
-| `du-tint`          | `#E8F3F3` | Alternate section background, selected or hover fill       |
-| `du-off`           | `#F8FAFA` | Muted surfaces (table stripes, page background behind cards) |
-| `du-sand`          | `#D4A24C` | Secondary accent, sparingly (badges, chart series)         |
-| `du-text`          | `#1F2933` | Body and heading text                                      |
-| `muted-foreground` | `#4B5563` | Secondary text, captions, helper text                      |
-| `border`           | `#D5E3E3` | Card, input and divider borders                            |
-| header border      | `#E5EEEE` | Hairline under the sticky header                           |
-| `background`       | `#FFFFFF` | Page and card background                                   |
-| `destructive`      | `oklch(57.7% 0.245 27.325)` (≈ `#E7000B`) | Errors and destructive actions |
+| Token | Value | Use |
+| --- | --- | --- |
+| `teal` | `#008080` | Primary buttons, links, active tab underline, focus ring |
+| `teal-dark` | `#006666` | Primary hover, accent text on tints, footer and hero bands |
+| `tint` | `#E6F2F2` | Selected nav item, teal badges, info notices |
+| `sand` | `#D4A24C` | Secondary accent, sparingly (badges, chart series); never text on white |
+| `ink` | `#111827` | Headings and body text |
+| `muted` | `#5B6472` | Secondary text, labels, captions |
+| `placeholder` | `#6B7280` | Input placeholders |
+| `line` | `#E3E6EB` | Card, input, table and divider borders |
+| `hairline` | `#EEF0F3` | Dividers inside cards and lists |
+| `off` | `#F7F8FA` | App background behind cards, table headers, hover fills |
 
-Contrast (WCAG): `#008080` on white is 4.77:1 and white on `#008080` is the same, so teal passes AA for normal text. `#005C5C` on white is 7.8:1, `#1F2933` is 14.8:1, `#4B5563` is 7.6:1, and the status colours below are all 4.7:1 or more. `#D4A24C` on white is only 2.3:1: never use sand for text on white.
+Status colours: success `#15803D`, warning `#B45309`, danger `#C81E1E`. Each status (and teal and sand) has a pale tint and a slightly darker line for badge and notice backgrounds and borders (`--du-<status>-tint`, `--du-<status>-line`). Pair every status colour with a word; colour is never the only signal.
 
-Status colours (not on the DU site; chosen for the portal):
+Contrast (WCAG AA): ink on white 17.7:1, muted 6.0:1, teal-dark 6.8:1 (5.9:1 on tint), teal 4.8:1, placeholder 4.8:1.
 
-| Status  | Value     | Use                                         |
-| ------- | --------- | ------------------------------------------- |
-| Success | `#15803D` | Selected, approved, submitted               |
-| Warning | `#B45309` | Pending, closing soon, reschedule requested |
-| Danger  | destructive token | Rejected, not met, overdue          |
-| Info    | `#008080` | Neutral states (Under review, Scheduled)    |
-
-Each status (and teal and sand) has a pale tint for badge and notice backgrounds and a slightly darker line for their borders, defined as `--du-<status>-tint` and `--du-<status>-line` in `portal/src/app/globals.css`.
-
-Pair every status colour with a word; colour is never the only signal.
-
-The DU site has no dark theme, so the portal is light only for now.
+Light only for now.
 
 ## Typography
 
-Both fonts are on Google Fonts. In Next.js load them with `next/font/google`.
+Inter for everything, including headings. No serif.
 
-| Role              | Font                                        | Weights            |
-| ----------------- | ------------------------------------------- | ------------------ |
-| Display, headings | Playfair Display (serif), fallback Georgia  | 500, 600, 700, italic 500 |
-| Body and UI       | Inter, fallback `ui-sans-serif, system-ui`  | 400, 500, 600, 700 |
+| Role | Class | Size / line height | Weight |
+| --- | --- | --- | --- |
+| Small text, meta, table headers, badges, helper text | `text-sm` (`text-xs` is the same) | 13 / 20 px | 400 to 500 |
+| Body, table cells, buttons, nav, inputs on desktop | `text-base` | 14 / 20 px | 400 to 500 |
+| Inputs on phones | `text-[16px] sm:text-base` | 16 px | 400 |
+| Card titles | `text-[15px] font-semibold` (CardHeader) | 15 / 24 px | 600 |
+| Card or list item titles | `text-lg` | 16 / 24 px | 600 |
+| Section headings | `text-xl` | 18 / 26 px | 600 |
+| Page titles (PageHeader, auth cards) | `text-2xl tracking-tight` | 20 / 28 px | 600 |
+| Figures in stat cards | `text-3xl tracking-tight` | 24 / 32 px | 600 |
+| Public page titles | `text-3xl` to `text-4xl` | 24 to 30 px | 600 |
+| Home page hero only | `text-4xl sm:text-5xl` | 30 to 36 px | 600 |
 
-Type scale as used on the site:
+Nothing is smaller than 13 px. Never use arbitrary pixel sizes except the two above (15 px card titles, 16 px phone inputs). Numbers that compare use `tabular-nums`. Keep reading text to about 70 characters wide.
 
-| Element            | Font     | Size / line height | Weight | Tracking  |
-| ------------------ | -------- | ------------------ | ------ | --------- |
-| Hero title (H1)    | Playfair | 60 / 75 px (36 px on phones) | 600 | -1.5 px (`tracking-tight`) |
-| Section title (H2) | Playfair | 36 / 40 px (30 px on phones) | 600 | -0.9 px |
-| Body               | Inter    | 17 / 28.9 px (line height 1.7) | 400 | normal |
-| Lead paragraph     | Inter    | 18 / 30.6 px       | 400    | normal    |
-| Nav link, button   | Inter    | 15 / 25.5 px       | 600 to 700 | 0.15 px (0.01em) |
-| Kicker (eyebrow)   | Inter    | 12 px, uppercase   | 600    | 0.16em, colour `du-teal` |
+## Shape and depth
 
-Nothing in the portal is smaller than 14 px: no 12 px kickers or captions, even though the DU site uses one. Use 14 px (`text-sm`) for meta text, 15 px for tables and buttons, 16 px for body and inputs.
-
-For the portal's dense admin screens (tables, forms, dashboards), keep Playfair for page titles only and use Inter for everything else, at 14 to 15 px in tables and 16 px in form inputs (iOS zooms below 16). Keep reading text to about 70 characters wide (`du-prose { max-width: 70ch }`).
+- Radius: kept small and square-ish. 4 px (`rounded-lg`) for buttons, inputs, notices, nav items and small panels; 6 px (`rounded-xl`) for cards, tables and empty states; 3 px (`rounded-md`) for badges and counters; full round only for avatars and dots. The radius tokens in `globals.css` set these, so the class names stay the same if the values change.
+- No shadows anywhere. Cards are white with a 1 px `line` border; linked cards change their border to teal on hover. Menus and popups get a border, and popups a dimmed backdrop. The only `box-shadow` allowed is the inset one that thickens an input's border on focus.
 
 ## Buttons
 
-Square-ish, solid, no shadows. Radius 2 px.
+`Button`, `ButtonLink`, `ButtonAnchor` and `SubmitButton` in `components/ui`. Medium is 36 px tall (`h-9`, 14 px text, 14 px side padding); small is 32 px (`h-8`, 13 px). Weight 500, radius 4 px, 16 px icons with a 6 px gap.
 
-| Variant   | Default                                    | Hover                                  |
-| --------- | ------------------------------------------ | -------------------------------------- |
-| Primary (`du-btn`) | bg `#008080`, border 1 px `#008080`, text white | bg and border `#005C5C`        |
-| Ghost (`du-btn-ghost`) | transparent, border 1 px `#008080`, text `#008080` | bg `#008080`, text white |
-| Outline on dark (`du-btn-outline`) | transparent, border 1 px white, text white | bg white, text `#005C5C` |
-
-Shared: Inter 15 px, weight 600, letter spacing 0.01em, padding 0.85 rem × 1.6 rem (about 48 px tall), `inline-flex` centred with 0.5 rem gap for an icon. Press: `transform: scale(0.97)`. Transition 160 ms on background, border and transform, easing `cubic-bezier(0.23, 1, 0.32, 1)`.
-
-For compact controls inside tables and toolbars, use the same colours at 36 px tall (padding 0.5 rem × 1 rem, 14 px text).
-
-Icon buttons: 40 × 40 px, icon in `#008080`; on dark bands a round 40 px button with a 1 px `white/25` border that fills white with teal-dark icon on hover.
-
-## Cards
-
-`du-card`: white, 1 px `#D5E3E3` border, radius 10 px, padding 24 px.
-Hover (only on cards that are links): border turns `#008080`, lifts 3 px, shadow `0 8px 20px -12px rgba(0, 92, 92, 0.28)`, 180 ms with the same easing. Cards that aren't clickable don't move.
+| Variant | Look | Use |
+| --- | --- | --- |
+| `primary` | Teal fill, white text, darker on hover | The one main action on a screen |
+| `secondary` | White, `line` border, ink text, grey on hover | Other actions |
+| `ghost` | No border, muted text, grey fill on hover | Low-emphasis actions, toolbars |
+| `danger` | White, red text, red tint on hover | Destructive actions (always behind `ConfirmButton`) |
+| `light`, `inverse` | For dark teal bands only | Hero and footer |
 
 ## Forms
 
-The site has no forms, so these follow its tokens: inputs 40 px tall, white, 1 px `#D5E3E3` border, radius 4 px (`--radius: 0.25rem`), 16 px Inter text; focus border `#008080` with the focus ring below. Labels 14 px, weight 500, `du-text`. Errors in the destructive colour under the field.
+Inputs and selects are 36 px tall on desktop (40 px on phones), radius 4 px, `line` border, no shadow. Every text input and textarea has a placeholder showing an example value ("For example: Mathematics", "+92 300 1234567") or a short instruction; date pickers are the only exception, because browsers don't show placeholders there. Focus: the border turns teal and thickens to 2 px on the inside. No outer ring or halo around fields. Labels 13 px medium above the field, hints 13 px muted below, errors 13 px medium in danger red. Checkboxes and radios are 16 px in teal.
 
 ## Focus
 
-Every focusable element: `outline: 2px solid #008080; outline-offset: 3px` on `:focus-visible`. Never remove it.
+Buttons, links and other controls: `outline: 2px solid` teal, `outline-offset: 2px` on `:focus-visible` (keyboard focus only). Text fields, selects and textareas don't get the outline; they show focus with the teal border described under Forms. Never remove focus styles altogether.
 
 ## Layout
 
-- Header: sticky, white, 1 px `#E5EEEE` bottom border, `shadow-xs` (`0 1px 2px rgba(0,0,0,0.05)`). Logo left, nav right; nav links Inter 15 px bold, `du-text`, active link in `#008080`; padding 8 × 12 px. Collapses to a teal hamburger below 1340 px.
-- Footer: `#005C5C` band, white text.
-- Sections (`du-section`): 30 px vertical padding, 35 px from 768 px up; alternate white and `#E8F3F3` backgrounds.
-- Hero: full-width photo with a dark teal overlay, white Playfair title, white outline button.
-- Radius: 2 px buttons, 4 px inputs and small controls, 10 px cards, full round for pills and dots.
-- Shadows only on the header and hovered cards. Everything else reads by border.
+- Signed-in app: a 240 px white sidebar with the logo, one item per section (36 px tall, 16 px icon, 14 px medium text, muted; the current section on `tint` in `teal-dark`) and the user with initials at the foot. It collapses to a 60 px icon rail with a toggle; the choice is kept in the `du_sidebar` cookie. Below 1024 px the sidebar becomes a menu in the title bar.
+- Sections, not pages, go in the sidebar: Dashboard, Hiring, Reports, Communication, Administration for staff. A section's pages are tabs across the top of the page (for example Positions, Approvals, Schedule, Panelists under Hiring), with counts where something waits. The list lives in `src/components/layout/nav-items.ts`.
+- Title bar (56 px, translucent white, on every signed-in page): search on the left, opening a popup that finds pages and, for staff, positions and candidates (also with Cmd+K or Ctrl+K); notifications bell on the right with the unread count and the latest messages.
+- Home pages open with a "To do" list for that role: each row has an icon, what to do, and the action right there (approve, send reminders, accept, confirm, upload), so the common jobs take one click.
+- The staff dashboard is stat boxes, then three tabs (`DashTabs`, `/admin?tab=`): To do (with "Done recently" from the person's own audit entries beside it), Calendar (`MonthCalendar`: a month grid in PKT with sessions in teal, reschedule requests in amber and advert closing dates in sand, plus the next 7 days) and Positions (where each position is). Each stat box links to its tab.
+- Every box has an icon: `Stat` and `CardHeader` take an `icon` (a 16 px Lucide icon in a tinted 32 px tile, `IconTile`).
+- Content sits on the `off` background, max width 1152 px, 32 px side padding (16 px on phones), 24 to 32 px from the top.
+- Page anatomy: breadcrumbs, then the 20 px title with one line of description, actions on the right. Section tabs are underlined text tabs with counts.
+- Public pages: 56 px translucent white header; the home hero is the campus photo (`public/campus.jpg`) under an even dark neutral overlay with the heading, text and buttons centred; teal footer. The home page is also the list of open positions: a search card (search, department, category, closing), the position cards nine to a page, and `Pagination`. `/careers` redirects there.
+- Sign-in, registration and password pages (`app/(auth)`) have no site header or footer: the campus photo with the logo and three points fills the left side from 1024 px up, and the form sits on white on the right. Links under the form are teal and centred.
+- A position's public page puts the title across the top, then two columns that start level: the description cards on the left and an "At a glance" card with the apply button on the right.
+- Open positions are art cards (`PositionCard`): a generated header in DU colours with a pattern and a department icon that stay the same for the same post, then the type badge, title, department and closing date.
+- Tables: 13 px muted header on `off`, 14 px rows separated by hairlines, numbers right-aligned. A table is never placed inside a card: use `TableCard`, where the title strip and the rows share one border. Keep tables to what fits at 1280 px by merging related columns into one cell (name over number, list badge beside status); on phones they scroll sideways inside their own box.
+- Reports lead with stat boxes and charts (`components/charts`: plain CSS bars with value labels, funnel, split bars; chart teal `#008f8f` with sand `#d4a24c` as the second series), then the full figures as a `TableCard` with the export buttons.
+- Long lists are grouped rather than flat: the email record groups by day, type or recipient in collapsible blocks. Things people pick from (templates) are card grids.
+- Spacing on a 4 px grid: 16 px inside cards and between cards, 24 px between page sections.
+
+## Popups and step-by-step forms
+
+- Creating or editing something opens a popup (`Modal`, or `DialogButton` for a button that opens one); no create forms sit inline beside a list. Popups have an icon tile, a title, a close button, a dimmed backdrop, and close with Esc or a click outside. On phones they are sheets from the bottom.
+- Any form longer than about six fields is a `Wizard`: one small step at a time, a thin segmented progress line at the top (no step counter, no icon strip, no tagline under the popup title), each step validated before moving on, a review of everything entered, then one button to finish. It works in a popup or on a page (the application form and sign-up). If the server rejects the submit, the wizard jumps to the step with the problem and keeps what was typed.
+- Either/or choices in a wizard are `ChoiceCards`: radio inputs drawn as cards with an icon, a title and a one-line description.
+- A long page of separately saved parts (ToRs, JD, criteria and rubric; the candidate profile) is `StepSections`: a step list on the left with ticks for finished parts, one part on screen at a time.
+- Popups open with a 160 ms backdrop fade and the panel rising 10 px over 220 ms (`overlay-in`, `pop-in`, `sheet-in` in `globals.css`). The search popup is rendered on `document.body`, because inside the blurred title bar its backdrop would only cover the bar.
 
 ## Motion
 
-- Easing `cubic-bezier(0.23, 1, 0.32, 1)` for buttons and cards (160 to 180 ms); `cubic-bezier(0.4, 0, 0.2, 1)` at 150 ms for colour changes on links.
+- Easing `cubic-bezier(0.23, 1, 0.32, 1)` for buttons, cards and inputs (150 to 200 ms); `cubic-bezier(0.4, 0, 0.2, 1)` at 150 ms for colour changes on links.
 - Animate colour, transform and opacity only. Under `prefers-reduced-motion`, drop the lift and press scale.
 
-## Tailwind 4 tokens
+## Tokens in code
 
-Paste into `portal/src/app/globals.css` when the theme is applied:
-
-```css
-:root {
-  --du-teal: #008080;
-  --du-teal-dark: #005c5c;
-  --du-tint: #e8f3f3;
-  --du-off: #f8fafa;
-  --du-sand: #d4a24c;
-  --du-text: #1f2933;
-  --du-muted: #4b5563;
-  --du-border: #d5e3e3;
-  --du-destructive: oklch(57.7% 0.245 27.325);
-  --radius: 0.25rem;
-}
-
-@theme inline {
-  --color-du-teal: var(--du-teal);
-  --color-du-teal-dark: var(--du-teal-dark);
-  --color-du-tint: var(--du-tint);
-  --color-du-off: var(--du-off);
-  --color-du-sand: var(--du-sand);
-  --color-du-text: var(--du-text);
-  --color-du-muted: var(--du-muted);
-  --color-du-border: var(--du-border);
-  --color-destructive: var(--du-destructive);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
-}
-```
+Everything above is defined once in `portal/src/app/globals.css`: colours under `:root` and `@theme inline`, and the type scale and radii under `@theme`. Tailwind classes (`text-base`, `bg-tint`, `border-line`, `rounded-xl`) read from there, so change a token in that file rather than overriding it in a component.

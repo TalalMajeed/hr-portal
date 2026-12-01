@@ -32,13 +32,14 @@ export function CriteriaEditor({
   return (
     <div className="grid gap-4">
       <input type="hidden" name="items" value={JSON.stringify(items)} />
-      {items.length === 0 && <p className="text-muted">No criteria yet. Add the minimum qualification, experience and any other condition.</p>}
+      {items.length === 0 && <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-base text-muted">No criteria yet. Add the minimum qualification, experience and any other condition.</p>}
       <ol className="grid gap-4">
         {items.map((c, i) => {
           const t = TYPES.find((x) => x.value === c.type)!;
           return (
-            <li key={i} className="rounded-[10px] border border-line bg-white p-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <li key={i} className="rounded-xl border border-line bg-off/40 p-4">
+              <p className="mb-3 text-sm font-medium text-muted">Criterion {i + 1}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Type" htmlFor={`c-type-${i}`}>
                   <Select id={`c-type-${i}`} value={c.type} onChange={(e) => update(i, { type: e.target.value as CriterionType, value: "" })}>
                     {TYPES.map((x) => (
@@ -48,7 +49,7 @@ export function CriteriaEditor({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Wording shown to candidates" htmlFor={`c-label-${i}`} className="sm:col-span-1 lg:col-span-3">
+                <Field label="Wording shown to candidates" htmlFor={`c-label-${i}`}>
                   <Input id={`c-label-${i}`} value={c.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="For example: PhD in Mathematics" />
                 </Field>
                 {c.type === "qualification" && (
@@ -63,7 +64,7 @@ export function CriteriaEditor({
                         ))}
                       </Select>
                     </Field>
-                    <Field label="Field of study" htmlFor={`c-field-${i}`} hint="Comma separated; blank means any" className="lg:col-span-2">
+                    <Field label="Field of study" htmlFor={`c-field-${i}`} hint="Comma separated; blank means any">
                       <Input id={`c-field-${i}`} value={c.field ?? ""} onChange={(e) => update(i, { field: e.target.value })} placeholder="mathematics, statistics" />
                     </Field>
                   </>
@@ -75,6 +76,7 @@ export function CriteriaEditor({
                       type="number"
                       inputMode="decimal"
                       step={c.type === "cgpa" ? "0.1" : "1"}
+                      placeholder={c.type === "cgpa" ? "3.0" : c.type === "age" ? "45" : "2"}
                       min={0}
                       value={c.value}
                       onChange={(e) => update(i, { value: e.target.value })}
@@ -100,11 +102,14 @@ export function CriteriaEditor({
                 )}
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <fieldset className="flex flex-wrap gap-4">
+                <fieldset className="flex max-w-full flex-wrap gap-2">
                   <legend className="sr-only">Mandatory or desirable</legend>
                   {[true, false].map((m) => (
-                    <label key={String(m)} className="flex cursor-pointer items-center gap-2 text-[15px]">
-                      <input type="radio" className="size-[18px] accent-teal" checked={c.mandatory === m} onChange={() => update(i, { mandatory: m })} />
+                    <label
+                      key={String(m)}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 py-1.5 text-base has-[:checked]:border-teal has-[:checked]:bg-tint/60 has-[:checked]:font-medium"
+                    >
+                      <input type="radio" className="size-4 accent-teal" checked={c.mandatory === m} onChange={() => update(i, { mandatory: m })} />
                       {m ? "Mandatory" : "Desirable"}
                     </label>
                   ))}

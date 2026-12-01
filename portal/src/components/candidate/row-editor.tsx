@@ -68,11 +68,11 @@ export function RowEditor({
         {state?.error && <Notice tone="error">{state.error}</Notice>}
         {state?.ok && <Notice tone="success">{state.message}</Notice>}
       </div>
-      {rows.length === 0 && <p className="text-[15px] text-muted">{emptyText}</p>}
+      {rows.length === 0 && <p className="text-base text-muted">{emptyText}</p>}
       {rows.map((row, index) => (
-        <fieldset key={row.id} className="rounded-[10px] border border-line bg-off/60 p-4">
+        <fieldset key={row.id} className="rounded-xl border border-line bg-off/60 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <legend className="text-[15px] font-semibold">
+            <legend className="text-base font-semibold">
               {itemLabel} {index + 1}
             </legend>
             <Button variant="ghost" size="sm" onClick={() => remove(row.id)} aria-label={`Remove ${itemLabel.toLowerCase()} ${index + 1}`}>

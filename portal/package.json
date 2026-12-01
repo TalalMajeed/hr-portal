@@ -13,7 +13,10 @@
     "db:bootstrap": "tsx --env-file-if-exists=.env.local scripts/bootstrap.ts",
     "db:studio": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio",
     "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then node node_modules/drizzle-kit/bin.cjs migrate; fi && next build",
-    "db:seed:dev": "tsx --env-file-if-exists=.env.local scripts/seed-dev.ts"
+    "db:seed:dev": "tsx --env-file-if-exists=.env.local scripts/seed-dev.ts",
+    "db:seed:mock": "tsx --env-file-if-exists=.env.local scripts/seed-mock.ts",
+    "db:reset:dev": "tsx --env-file-if-exists=.env.local scripts/reset-dev.ts && npm run db:migrate && npm run db:seed:mock && npm run db:bootstrap",
+    "db:reset:empty": "tsx --env-file-if-exists=.env.local scripts/reset-dev.ts && npm run db:migrate && ADMIN_EMAIL=superadmin@du.test ADMIN_NAME='Faisal Rehman' ADMIN_PASSWORD=DevPass-2026 npm run db:bootstrap"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -23,6 +23,7 @@ async function context(fd: FormData, roles: Role[] = ["super_admin", "hr", "ed",
 
 function refresh(id: number) {
   revalidatePath(`/admin/positions/${id}`, "layout");
+  revalidatePath("/");
   revalidatePath("/careers");
   revalidatePath("/");
   revalidatePath("/admin/approvals");

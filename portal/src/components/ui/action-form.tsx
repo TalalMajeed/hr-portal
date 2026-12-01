@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { ActionState } from "@/lib/action-state";
 import { Notice } from "./notice";
+import { useModal } from "./modal";
 
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
@@ -16,22 +17,30 @@ export function ActionForm({
   className,
   resetOnSuccess,
   showSuccess = true,
+  closeOnSuccess,
 }: {
   action: Action;
   children: ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
   showSuccess?: boolean;
+  /** Inside a popup: close it once the action succeeds. */
+  closeOnSuccess?: boolean;
 }) {
   const [state, formAction] = useActionState(action, null);
   const formRef = useRef<HTMLFormElement>(null);
   const msgRef = useRef<HTMLDivElement>(null);
+  const modal = useModal();
 
   useEffect(() => {
     if (!state) return;
     if (state.ok && resetOnSuccess) formRef.current?.reset();
+    if (state.ok && closeOnSuccess && modal) {
+      modal.close();
+      return;
+    }
     if (state.error || (state.ok && showSuccess && state.message)) msgRef.current?.focus();
-  }, [state, resetOnSuccess, showSuccess]);
+  }, [state, resetOnSuccess, showSuccess, closeOnSuccess, modal]);
 
   return (
     <form ref={formRef} action={formAction} className={className} noValidate={false}>

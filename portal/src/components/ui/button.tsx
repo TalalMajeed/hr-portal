@@ -6,22 +6,22 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "light" | "inver
 export type ButtonSize = "md" | "sm";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[2px] border font-semibold tracking-[0.01em] no-underline whitespace-nowrap " +
-  "transition-[background-color,border-color,color,transform] duration-150 ease-du active:scale-[0.97] " +
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium no-underline whitespace-nowrap select-none " +
+  "transition-colors duration-150 ease-du " +
   "disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-teal border-teal text-white hover:bg-teal-dark hover:border-teal-dark",
-  secondary: "bg-transparent border-teal text-teal hover:bg-teal hover:text-white",
-  ghost: "bg-transparent border-transparent text-teal hover:bg-tint",
-  light: "bg-transparent border-white text-white hover:bg-white hover:text-teal-dark",
-  inverse: "bg-white border-white text-teal-dark hover:bg-tint hover:border-tint",
-  danger: "bg-white border-danger text-danger hover:bg-danger hover:text-white",
+  secondary: "bg-white border-line text-ink hover:bg-off hover:border-[#d4d8df]",
+  ghost: "bg-transparent border-transparent text-muted hover:bg-off hover:text-ink",
+  light: "bg-white/10 border-white/30 text-white hover:bg-white/20",
+  inverse: "bg-white border-white text-ink hover:bg-off hover:border-off",
+  danger: "bg-white border-line text-danger hover:bg-danger-tint hover:border-danger-line",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: "min-h-11 px-5 py-2.5 text-[15px]",
-  sm: "min-h-9 px-3.5 py-1.5 text-[15px]",
+  md: "h-9 px-3.5 text-base",
+  sm: "h-8 px-2.5 text-sm",
 };
 
 export function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) {

@@ -20,10 +20,7 @@ import { audit } from "@/lib/audit";
 import { appUrl, mailConfigured, sendTemplate } from "@/lib/email";
 import { ROLE_HOME, STAFF_ROLES } from "@/lib/constants";
 import { done, fail, str, type ActionState } from "@/lib/action-state";
-
-function safeNext(next: string, fallback: string) {
-  return next.startsWith("/") && !next.startsWith("//") ? next : fallback;
-}
+import { safeNext, withNext } from "@/lib/return-to";
 
 /** Failed sign-ins per email in the last 15 minutes, to slow down password guessing. */
 const failures = new Map<string, number[]>();
@@ -50,7 +47,7 @@ export async function signInAction(_: ActionState, fd: FormData): Promise<Action
     await createSession(user.id, code);
     await sendTemplate("two_factor_code", { email: user.email, userId: user.id }, { name: user.name, code });
     await audit(user.id, "two_factor_sent", "user", user.id);
-    redirect(`/login/verify?next=${encodeURIComponent(str(fd, "next"))}`);
+    redirect(withNext("/login/verify", str(fd, "next")));
   }
   await createSession(user.id);
   await audit(user.id, "sign_in", "user", user.id);
@@ -101,9 +98,10 @@ export async function registerAction(_: ActionState, fd: FormData): Promise<Acti
   await db.insert(candidateProfiles)
     .values({ userId: user.id, country: str(fd, "country") || "Pakistan", timezone: str(fd, "timezone") || "Asia/Karachi" })
     ;
-  await sendTemplate("verify_email", { email, userId: user.id }, { name, link: appUrl(`/verify?token=${verifyToken}`) });
+  const next = str(fd, "next");
+  await sendTemplate("verify_email", { email, userId: user.id }, { name, link: appUrl(withNext(`/verify?token=${verifyToken}`, next)) });
   await audit(user.id, "registered", "user", user.id);
-  redirect(`/register/check-email?email=${encodeURIComponent(email)}`);
+  redirect(withNext(`/register/check-email?email=${encodeURIComponent(email)}`, next));
 }
 
 export async function verifyEmail(token: string) {
@@ -121,7 +119,7 @@ export async function resendVerificationAction(_: ActionState, fd: FormData): Pr
   if (user && !user.emailVerified) {
     const token = newToken();
     await db.update(users).set({ verifyToken: token }).where(eq(users.id, user.id));
-    await sendTemplate("verify_email", { email, userId: user.id }, { name: user.name, link: appUrl(`/verify?token=${token}`) });
+    await sendTemplate("verify_email", { email, userId: user.id }, { name: user.name, link: appUrl(withNext(`/verify?token=${token}`, str(fd, "next"))) });
   }
   return done("If that account still needs verifying, a new link is on its way.");
 }

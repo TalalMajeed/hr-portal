@@ -63,7 +63,7 @@ export default async function EvaluatePage({ params }: PageProps<"/panel/evaluat
             Total {round1(weightedTotal(ev!.scores, items))} out of 100. <RecommendationBadge value={ev!.recommendation} />
           </Notice>
         )}
-        <p className="text-[15px]">
+        <p className="text-base">
           <Link href={`/panel/candidates/${r.app.id}`}>Open the candidate&apos;s file</Link>
         </p>
         <ActionForm action={saveEvaluationAction} className="grid gap-5">
@@ -72,22 +72,22 @@ export default async function EvaluatePage({ params }: PageProps<"/panel/evaluat
             <CardHeader title="Scores" description={`${ROUND_LABELS[e.round]} rubric`} />
             <CardBody className="grid gap-3">
               <ScoreFields items={items} scores={ev?.scores ?? {}} disabled={locked || cancelled} />
-              {low.length > 0 && <p className="text-[15px] text-warning">Below the minimum: {low.map((i) => i.label).join(", ")}.</p>}
+              {low.length > 0 && <p className="text-base text-warning">Below the minimum: {low.map((i) => i.label).join(", ")}.</p>}
             </CardBody>
           </Card>
           <Card>
             <CardHeader title="Comments" />
             <CardBody className="grid gap-4">
               <Field label="Strengths" htmlFor="strengths">
-                <Textarea id="strengths" name="strengths" rows={4} defaultValue={ev?.strengths} disabled={locked || cancelled} />
+                <Textarea placeholder="What stood out" id="strengths" name="strengths" rows={4} defaultValue={ev?.strengths} disabled={locked || cancelled} />
               </Field>
               <Field label="Concerns" htmlFor="concerns">
-                <Textarea id="concerns" name="concerns" rows={4} defaultValue={ev?.concerns} disabled={locked || cancelled} />
+                <Textarea placeholder="Any gaps or risks" id="concerns" name="concerns" rows={4} defaultValue={ev?.concerns} disabled={locked || cancelled} />
               </Field>
               <fieldset className="grid gap-2" disabled={locked || cancelled}>
-                <legend className="mb-1 text-[15px] font-medium">Recommendation</legend>
+                <legend className="mb-1 text-base font-medium">Recommendation</legend>
                 {Object.entries(RECOMMENDATION_LABELS).map(([k, v]) => (
-                  <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-[4px] border border-line bg-white px-3 has-[:checked]:border-teal has-[:checked]:bg-tint">
+                  <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 has-[:checked]:border-teal has-[:checked]:bg-tint">
                     <input type="radio" name="recommendation" value={k} defaultChecked={ev?.recommendation === k} className="size-5 accent-teal" />
                     <span className="text-base">{v.label}</span>
                   </label>

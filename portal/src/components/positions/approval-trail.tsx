@@ -31,10 +31,10 @@ export async function ApprovalTrail({ positionId, subject }: { positionId: numbe
             <span className="absolute top-2 -left-[23px] size-3 rounded-full border-2 border-white bg-teal" aria-hidden />
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={s.tone}>{s.label}</Badge>
-              <span className="text-[15px] font-semibold">{name ?? "System"}</span>
+              <span className="text-base font-semibold">{name ?? "System"}</span>
               <span className="text-sm text-muted">{formatDateTime(a.createdAt)}</span>
             </div>
-            {a.comment && <p className="mt-1 text-[15px]">{a.comment}</p>}
+            {a.comment && <p className="mt-1 text-base">{a.comment}</p>}
           </li>
         );
       })}

@@ -1,29 +1,32 @@
 @import "tailwindcss";
 
-/* Tokens from THEME.md (read from du.edu.pk). Light only: the DU site has no dark theme. */
+/*
+ * Design tokens (THEME.md). DU teal is the brand accent on a neutral, product-style UI.
+ * Light only: the DU site has no dark theme.
+ */
 :root {
   --du-teal: #008080;
-  --du-teal-dark: #005c5c;
-  --du-tint: #e8f3f3;
-  --du-off: #f8fafa;
+  --du-teal-dark: #006666;
+  --du-tint: #e6f2f2;
+  --du-off: #f7f8fa;
   --du-sand: #d4a24c;
-  --du-text: #1f2933;
-  --du-muted: #4b5563;
-  --du-border: #d5e3e3;
-  --du-hairline: #e5eeee;
+  --du-text: #111827;
+  --du-muted: #5b6472;
+  --du-border: #e3e6eb;
+  --du-hairline: #eef0f3;
   --du-success: #15803d;
   --du-warning: #b45309;
   --du-danger: #c81e1e;
   --du-placeholder: #6b7280;
-  --du-tint-line: #c4dfdf;
-  --du-success-tint: #ecf7ef;
-  --du-success-line: #c7e6cf;
-  --du-warning-tint: #fdf4e7;
-  --du-warning-line: #f1d9b5;
+  --du-tint-line: #c9e2e2;
+  --du-success-tint: #edf7f0;
+  --du-success-line: #cbe6d3;
+  --du-warning-tint: #fdf5e9;
+  --du-warning-line: #f2dcb9;
   --du-danger-tint: #fdeeee;
-  --du-danger-line: #f3caca;
-  --du-sand-tint: #faf3e6;
-  --du-sand-line: #ecd8b0;
+  --du-danger-line: #f4cdcd;
+  --du-sand-tint: #faf4e8;
+  --du-sand-line: #eddcb6;
   --du-sand-text: #7a5a1c;
   color-scheme: light;
 }
@@ -53,8 +56,38 @@
   --color-sand-line: var(--du-sand-line);
   --color-sand-text: var(--du-sand-text);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
   --ease-du: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/*
+ * Product type scale. Replaces Tailwind's defaults so every text-* class lands on it.
+ * Nothing goes below 13px.
+ */
+@theme {
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 18px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 20px;
+  --text-2xl--line-height: 28px;
+  --text-3xl: 24px;
+  --text-3xl--line-height: 32px;
+  --text-4xl: 30px;
+  --text-4xl--line-height: 36px;
+  --text-5xl: 36px;
+  --text-5xl--line-height: 44px;
+
+  /* Small, square-ish corners: controls 4px, cards 6px. No drop shadows anywhere: borders separate surfaces. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
 }
 
 html {
@@ -65,8 +98,9 @@ body {
   background: #fff;
   color: var(--du-text);
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 20px;
+  font-feature-settings: "cv11", "ss01";
 }
 
 /* Grid children may shrink, so wide tables scroll inside their card instead of widening the page. */
@@ -103,12 +137,86 @@ input:disabled,
 
 :focus-visible {
   outline: 2px solid var(--du-teal);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-::selection {
-  background: var(--du-tint);
-  color: var(--du-teal-dark);
+/* Text fields show focus with a teal border (see components/ui/field.tsx), not an outer outline. */
+input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/*
+ * Browser autofill paints fields light blue (or yellow) and can tint the text. Keep autofilled
+ * fields looking like every other field: white, ink text.
+ */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--du-text);
+  caret-color: var(--du-text);
+  -webkit-box-shadow: 0 0 0 1000px #fff inset;
+  box-shadow: 0 0 0 1000px #fff inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset, inset 0 0 0 1px var(--du-teal);
+  box-shadow: 0 0 0 1000px #fff inset, inset 0 0 0 1px var(--du-teal);
+}
+
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Popups: the backdrop fades in and the panel rises into place. On phones the panel is a sheet from the bottom. */
+@keyframes du-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes du-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes du-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.overlay-in {
+  animation: du-overlay-in 160ms ease-out;
+}
+
+.pop-in {
+  animation: du-pop-in 220ms var(--ease-du);
+}
+
+.sheet-in {
+  animation: du-sheet-in 260ms var(--ease-du);
+}
+
+@media (min-width: 640px) {
+  .sheet-in {
+    animation: du-pop-in 220ms var(--ease-du);
+  }
+}
+
+/* Keeps the page from jumping sideways when a popup locks scrolling. */
+html {
+  scrollbar-gutter: stable;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -125,7 +233,7 @@ input:disabled,
     display: none !important;
   }
   body {
-    font-size: 12pt;
+    font-size: 11pt;
   }
   @page {
     margin: 16mm;

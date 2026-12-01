@@ -1,35 +1,77 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { ChevronRight } from "lucide-react";
+import { Briefcase, CalendarDays, FilePen, FileUp, Gift, Inbox, ListTodo, Mail, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
-import { adverts, applications, documentRequests, emails, events, offers, positions } from "@/lib/db/schema";
+import { adverts, applications, documentRequests, emails, events, offers, positions, type ApplicationStatus } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
-import { getProfile, invitationCutoff, profileDocuments } from "@/lib/candidate";
-import { formatDateTime, formatShortDate } from "@/lib/format";
+import { advertIsOpen, getProfile, invitationCutoff, profileDocuments } from "@/lib/candidate";
+import { ACCEPT_ATTR } from "@/lib/uploads";
+import { formatDate, formatDateTime, formatShortDate, relativeDays } from "@/lib/format";
+import { fulfilDocumentRequestAction } from "@/actions/candidate";
 import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { ApplicationStatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Notice } from "@/components/ui/notice";
+import { ActionForm } from "@/components/ui/action-form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Input } from "@/components/ui/field";
+import { cn } from "@/components/ui/cn";
 import { InvitationCard } from "@/components/candidate/invitation-card";
 import { OfferCard } from "@/components/candidate/offer-card";
+import { TodoItem, TodoList } from "@/components/dashboard/role-todo";
 
 export const metadata: Metadata = { title: "My applications" };
+
+const STEPS = ["Applied", "Under review", "Shortlisted", "Interview", "Decision"];
+
+/** Where an application sits on the five steps a candidate sees. */
+function stepOf(status: ApplicationStatus) {
+  switch (status) {
+    case "applied":
+      return 0;
+    case "under_review":
+      return 1;
+    case "shortlisted":
+      return 2;
+    case "interview_scheduled":
+    case "talk_scheduled":
+      return 3;
+    case "selected":
+    case "not_selected":
+      return 4;
+    default:
+      return -1;
+  }
+}
+
+function Steps({ status }: { status: ApplicationStatus }) {
+  const at = stepOf(status);
+  if (at < 0) return null;
+  const ended = status === "not_selected";
+  return (
+    <ol className="mt-3 grid grid-cols-5 gap-1.5" aria-label={`Step ${at + 1} of 5: ${STEPS[at]}`}>
+      {STEPS.map((label, i) => (
+        <li key={label} className="min-w-0">
+          <div className={cn("h-1 rounded-full", i < at ? "bg-teal" : i === at ? (ended ? "bg-muted" : "bg-teal-dark") : "bg-hairline")} />
+          <p className={cn("mt-1 truncate text-xs", i === at ? "font-semibold text-ink" : i < at ? "text-ink" : "text-muted")}>{label}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default async function CandidateDashboard() {
   const user = await requireUser(["candidate"]);
   const profile = await getProfile(user.id);
-  const apps = (await db
+  const apps = await db
     .select({ app: applications, position: positions, advert: adverts })
     .from(applications)
     .innerJoin(positions, eq(positions.id, applications.positionId))
     .leftJoin(adverts, eq(adverts.positionId, positions.id))
     .where(eq(applications.candidateId, user.id))
-    .orderBy(desc(applications.updatedAt))
-    );
+    .orderBy(desc(applications.updatedAt));
   const appIds = apps.map((a) => a.app.id);
   const titleOf = (applicationId: number) => apps.find((a) => a.app.id === applicationId)?.position.title ?? "";
 
@@ -38,142 +80,185 @@ export default async function CandidateDashboard() {
         .select()
         .from(events)
         .where(and(inArray(events.applicationId, appIds), ne(events.status, "cancelled")))
-        .orderBy(events.startsAt)
-        )
-        .filter((e) => e.startsAt > invitationCutoff() && e.status !== "completed")
+        .orderBy(events.startsAt)).filter((e) => e.startsAt > invitationCutoff() && e.status !== "completed")
     : [];
-  const myOffers = appIds.length ? (await db.select().from(offers).where(inArray(offers.applicationId, appIds))) : [];
+  const needsReply = invitations.filter((e) => e.status === "invited");
+  const settled = invitations.filter((e) => e.status !== "invited");
+  const myOffers = appIds.length ? await db.select().from(offers).where(inArray(offers.applicationId, appIds)) : [];
+  const openOffers = myOffers.filter((o) => o.status === "sent");
   const requests = appIds.length
-    ? (await db.select().from(documentRequests).where(and(inArray(documentRequests.applicationId, appIds), eq(documentRequests.status, "open"))))
+    ? await db.select().from(documentRequests).where(and(inArray(documentRequests.applicationId, appIds), eq(documentRequests.status, "open")))
     : [];
-  const messages = (await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(10));
+  const messages = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(10);
+  const drafts = apps.filter((a) => a.app.status === "draft" && advertIsOpen(a.advert));
+  const submitted = apps.filter((a) => a.app.status !== "draft");
+  const active = submitted.filter((a) => !["withdrawn", "not_selected"].includes(a.app.status));
 
-  const missing: string[] = [];
-  if (!profile.cnic || !profile.dateOfBirth) missing.push("personal details");
-  if (!profile.education.length) missing.push("qualifications");
-  if (!(await profileDocuments(user.id)).some((d) => d.kind === "cv")) missing.push("your CV");
+  const docs = await profileDocuments(user.id);
+  const checks = [
+    { done: !!(profile.cnic && profile.dateOfBirth), label: "personal details" },
+    { done: profile.education.length > 0, label: "qualifications" },
+    { done: profile.experience.length > 0, label: "experience" },
+    { done: docs.some((d) => d.kind === "cv"), label: "your CV" },
+  ];
+  const missing = checks.filter((c) => !c.done).map((c) => c.label);
+  const completeness = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
+  const nextSession = invitations.find((e) => e.status === "confirmed" || e.status === "invited");
+
+  const todoCount = openOffers.length + needsReply.length + requests.length + drafts.length + (missing.length ? 1 : 0);
 
   return (
     <>
       <PageHeader
         title={`Welcome, ${user.name.split(" ")[0]}`}
-        description="Your applications, invitations and messages from DU HR."
-        actions={<ButtonLink href="/careers">Browse jobs</ButtonLink>}
+        description="What needs your attention, then every application and message from DU HR."
+        actions={
+          <ButtonLink href="/#positions">
+            <Briefcase aria-hidden /> Browse jobs
+          </ButtonLink>
+        }
       />
 
       <div className="grid gap-6">
-        {missing.length > 0 && (
-          <Notice tone="warning" title="Finish your profile before you apply">
-            Add {missing.join(", ")}. <Link href="/me/profile">Go to my profile</Link>
-          </Notice>
-        )}
-        {requests.length > 0 && (
-          <Notice tone="warning" title={`HR has asked for ${requests.length === 1 ? "a document" : `${requests.length} documents`}`}>
-            <ul className="mt-1 grid gap-1">
-              {requests.map((r) => (
-                <li key={r.id}>
-                  {r.label} for <Link href={`/me/applications/${r.applicationId}`}>{titleOf(r.applicationId)}</Link>
-                </li>
+        <StatGrid>
+          <Stat label="Active applications" value={active.length} hint={`${submitted.length} submitted in total`} icon={<FilePen />} />
+          <Stat
+            label="Next session"
+            value={nextSession ? formatShortDate(nextSession.startsAt) : "None"}
+            hint={nextSession ? `${nextSession.status === "confirmed" ? "Confirmed" : "Waiting for your reply"}` : "No sessions scheduled"}
+            icon={<CalendarDays />}
+            tone={nextSession?.status === "invited" ? "warning" : "teal"}
+          />
+          <Stat label="To do" value={todoCount} hint={todoCount ? "Listed below" : "You're all caught up"} icon={<ListTodo />} tone={todoCount ? "warning" : "success"} />
+          <Stat label="Profile" value={`${completeness}%`} hint={missing.length ? `Missing ${missing.join(", ")}` : "Complete"} icon={<UserRound />} href="/me/profile" tone={missing.length ? "sand" : "success"} />
+        </StatGrid>
+
+        <Card>
+          <CardHeader icon={<ListTodo />} title="Next steps" description={todoCount ? `${todoCount} ${todoCount === 1 ? "thing needs" : "things need"} your attention` : "Nothing needs your attention right now"} />
+          {todoCount === 0 ? (
+            <CardBody>
+              <p className="text-muted">You&apos;re all caught up. Invitations, offers and requests from HR appear here.</p>
+            </CardBody>
+          ) : (
+            <TodoList>
+              {openOffers.map((o) => (
+                <TodoItem key={`offer-${o.id}`} icon={<Gift />} tone="success" title="You have an offer" meta={`Sent ${formatDate(o.sentAt)}`}>
+                  <OfferCard offer={o} positionTitle={titleOf(o.applicationId)} embedded />
+                </TodoItem>
               ))}
-            </ul>
-          </Notice>
-        )}
+              {needsReply.map((e) => (
+                <TodoItem key={`inv-${e.id}`} icon={<CalendarDays />} tone="warning" title="Reply to your invitation" meta={relativeDays(e.startsAt)}>
+                  <InvitationCard event={e} positionTitle={titleOf(e.applicationId)} timezone={profile.timezone} embedded />
+                </TodoItem>
+              ))}
+              {requests.map((r) => (
+                <TodoItem key={`req-${r.id}`} icon={<FileUp />} tone="warning" title={`Upload: ${r.label}`} meta={`HR asked for this for ${titleOf(r.applicationId)}. PDF, JPG or PNG.`}>
+                  <ActionForm action={fulfilDocumentRequestAction} className="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="requestId" value={r.id} />
+                    <Input type="file" name="file" accept={ACCEPT_ATTR} required aria-label={`File for ${r.label}`} className="h-auto max-w-xs py-1.5" />
+                    <SubmitButton size="sm" pendingText="Uploading…">
+                      Upload
+                    </SubmitButton>
+                  </ActionForm>
+                </TodoItem>
+              ))}
+              {drafts.map(({ app, position, advert }) => (
+                <TodoItem
+                  key={`draft-${app.id}`}
+                  icon={<FilePen />}
+                  title={`Finish your application: ${position.title}`}
+                  meta={advert ? `Closes ${formatDateTime(advert.closingAt)} PKT (${relativeDays(advert.closingAt)})` : undefined}
+                >
+                  <ButtonLink href={`/me/apply/${position.code}`} size="sm">
+                    Continue application
+                  </ButtonLink>
+                </TodoItem>
+              ))}
+              {missing.length > 0 && (
+                <TodoItem icon={<UserRound />} tone="sand" title="Finish your profile" meta={`Add ${missing.join(", ")}. Your profile is reused for every application.`}>
+                  <ButtonLink href="/me/profile" size="sm" variant="secondary">
+                    Go to my profile
+                  </ButtonLink>
+                </TodoItem>
+              )}
+            </TodoList>
+          )}
+        </Card>
 
-        {myOffers.length > 0 && (
-          <section aria-labelledby="offers-h" className="grid gap-4">
-            <h2 id="offers-h" className="text-xl font-semibold">
-              Offers
-            </h2>
-            {myOffers.map((o) => (
-              <OfferCard key={o.id} offer={o} positionTitle={titleOf(o.applicationId)} />
-            ))}
-          </section>
-        )}
-
-        {invitations.length > 0 && (
-          <section aria-labelledby="inv-h" className="grid gap-4">
-            <h2 id="inv-h" className="text-xl font-semibold">
-              Invitations
-            </h2>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {invitations.map((e) => (
+        {settled.length > 0 && (
+          <Card>
+            <CardHeader icon={<CalendarDays />} title="Upcoming sessions" description="Interviews, talks and second rounds you've replied to" />
+            <div className="grid gap-4 p-5 lg:grid-cols-2">
+              {settled.map((e) => (
                 <InvitationCard key={e.id} event={e} positionTitle={titleOf(e.applicationId)} timezone={profile.timezone} />
               ))}
             </div>
-          </section>
+          </Card>
         )}
 
-        <section aria-labelledby="apps-h">
-          <h2 id="apps-h" className="mb-3 text-xl font-semibold">
-            Applications
-          </h2>
-          {apps.length === 0 ? (
-            <EmptyState title="You haven't applied yet" action={<ButtonLink href="/careers">See open positions</ButtonLink>}>
-              Your profile is reused for every application, so applying takes a few minutes once it&apos;s complete.
-            </EmptyState>
+        <Card>
+          <CardHeader
+            icon={<Briefcase />}
+            title="My applications"
+            description={submitted.length ? `${submitted.length} submitted` : undefined}
+            actions={
+              <ButtonLink href="/#positions" size="sm" variant="secondary">
+                Find another job
+              </ButtonLink>
+            }
+          />
+          {submitted.length === 0 ? (
+            <div className="p-5">
+              <EmptyState title="You haven't applied yet" action={<ButtonLink href="/#positions">See open positions</ButtonLink>}>
+                Your profile is reused for every application, so applying takes a few minutes once it&apos;s complete.
+              </EmptyState>
+            </div>
           ) : (
-            <Table>
-              <THead>
-                <tr>
-                  <TH>Position</TH>
-                  <TH>Application number</TH>
-                  <TH>Submitted</TH>
-                  <TH>Status</TH>
-                  <TH>
-                    <span className="sr-only">Open</span>
-                  </TH>
-                </tr>
-              </THead>
-              <tbody>
-                {apps.map(({ app, position }) => {
-                  const href = app.status === "draft" ? `/me/apply/${position.code}` : `/me/applications/${app.id}`;
-                  return (
-                    <TR key={app.id}>
-                      <TD className="min-w-56">
-                        <Link href={href} className="font-semibold">
-                          {position.title}
-                        </Link>
-                        <span className="block text-sm text-muted">{position.department}</span>
-                      </TD>
-                      <TD className="whitespace-nowrap tabular-nums">{app.appNo ?? "Not submitted"}</TD>
-                      <TD className="whitespace-nowrap">{app.submittedAt ? formatShortDate(app.submittedAt) : "Draft"}</TD>
-                      <TD>
-                        <ApplicationStatusBadge status={app.status} />
-                      </TD>
-                      <TD className="text-right">
-                        <Link href={href} className="inline-flex items-center gap-1 whitespace-nowrap text-[15px] font-semibold no-underline">
-                          {app.status === "draft" ? "Continue" : "View"} <ChevronRight className="size-4" aria-hidden />
-                        </Link>
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </tbody>
-            </Table>
+            <ul className="divide-y divide-hairline">
+              {submitted.map(({ app, position }) => (
+                <li key={app.id} className="px-5 py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink">{position.title}</p>
+                      <p className="text-sm text-muted">
+                        {position.department} · {app.appNo} · submitted {formatShortDate(app.submittedAt)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <ApplicationStatusBadge status={app.status} />
+                      <ButtonLink href={`/me/applications/${app.id}`} size="sm" variant="secondary">
+                        View
+                      </ButtonLink>
+                    </div>
+                  </div>
+                  <Steps status={app.status} />
+                </li>
+              ))}
+            </ul>
           )}
-        </section>
+        </Card>
 
         <Card>
-          <CardHeader title="Messages" description="Every email DU has sent you, newest first." />
-          <CardBody className="p-0 sm:p-0">
-            {messages.length === 0 ? (
-              <p className="px-5 py-5 text-muted sm:px-6">No messages yet.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {messages.map((m) => (
-                  <li key={m.id}>
-                    <details className="group px-5 py-3 sm:px-6">
-                      <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2">
-                        <span className="min-w-0 font-semibold group-open:text-teal">{m.subject}</span>
-                        <span className="text-sm text-muted">{formatDateTime(m.createdAt)}</span>
-                      </summary>
-                      <p className="mt-2 whitespace-pre-line break-words text-[15px]">{m.body}</p>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
+          <CardHeader icon={<Mail />} title="Messages" description="Every email DU has sent you, newest first" />
+          {messages.length === 0 ? (
+            <div className="flex items-center gap-2 px-5 py-4 text-muted">
+              <Inbox className="size-4" aria-hidden /> No messages yet.
+            </div>
+          ) : (
+            <ul className="divide-y divide-hairline">
+              {messages.map((m) => (
+                <li key={m.id}>
+                  <details className="group px-5 py-3">
+                    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
+                      <span className="min-w-0 font-medium text-ink group-open:text-teal-dark">{m.subject}</span>
+                      <span className="text-sm text-muted">{formatDateTime(m.createdAt)}</span>
+                    </summary>
+                    <p className="mt-2 whitespace-pre-line break-words text-base">{m.body}</p>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </>

@@ -6,8 +6,8 @@ export function ReportTableView({ table, compact }: { table: ReportTable; compac
   const numeric = new Set(table.numeric ?? []);
   if (!table.rows.length) return <p className="text-muted">No data yet.</p>;
   return (
-    <div className="overflow-x-auto rounded-[10px] border border-line bg-white print:rounded-none">
-      <table className={cn("w-full border-collapse text-left", compact ? "text-[14px]" : "text-[15px]")}>
+    <div className="overflow-x-auto rounded-xl border border-line bg-white print:rounded-none">
+      <table className={cn("w-full border-collapse text-left", compact ? "text-sm" : "text-base")}>
         <thead className="border-b border-line bg-off">
           <tr>
             {table.columns.map((c, i) => (

@@ -32,7 +32,7 @@ export function DocPreview({ kind, content }: { kind: DocKind; content: unknown 
   if (kind === "jd") {
     const c = content as JdContent;
     return (
-      <div className="grid gap-3 text-[15px]">
+      <div className="grid gap-3 text-base">
         {c.summary && <p>{c.summary}</p>}
         <List title="Duties" items={c.duties} />
         <List title="Required qualifications" items={c.requiredQualifications} />
@@ -52,7 +52,7 @@ export function DocPreview({ kind, content }: { kind: DocKind; content: unknown 
     const c = content as CriteriaContent;
     if (!c.items.length) return <p className="text-muted">No criteria.</p>;
     return (
-      <ul className="grid gap-1.5 text-[15px]">
+      <ul className="grid gap-1.5 text-base">
         {c.items.map((i) => (
           <li key={i.key}>
             <span className={i.mandatory ? "font-semibold" : ""}>{i.label}</span>
@@ -69,7 +69,7 @@ export function DocPreview({ kind, content }: { kind: DocKind; content: unknown 
   }
   const r = content as RubricContent;
   return (
-    <div className="grid gap-3 text-[15px] sm:grid-cols-2">
+    <div className="grid gap-3 text-base sm:grid-cols-2">
       {(Object.keys(ROUND_LABELS) as (keyof RubricContent)[]).map((round) => (
         <div key={round}>
           <p className="font-semibold">{ROUND_LABELS[round]}</p>

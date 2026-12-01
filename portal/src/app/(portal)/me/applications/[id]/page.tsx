@@ -76,7 +76,7 @@ export default async function MyApplicationPage({ params, searchParams }: PagePr
             <CardHeader title="Documents requested by HR" />
             <CardBody className="grid gap-4">
               {requests.map((r) => (
-                <div key={r.id} className="rounded-[10px] border border-line p-4">
+                <div key={r.id} className="rounded-xl border border-line p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{r.label}</p>
                     <Badge tone={r.status === "open" ? "warning" : "success"}>{r.status === "open" ? "Needed" : "Uploaded"}</Badge>

@@ -71,7 +71,7 @@ export function ProfileView({
               {p.education.map((e, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
                   <p className="font-semibold">{e.degree}</p>
-                  <p className="text-[15px] text-muted">
+                  <p className="text-base text-muted">
                     {e.institution} · {e.year} · {degreeLabel(e.level)}
                     {e.grade ? ` · Grade ${e.grade}` : ""}
                   </p>
@@ -94,10 +94,10 @@ export function ProfileView({
                   <p className="font-semibold">
                     {e.designation}, {e.employer}
                   </p>
-                  <p className="text-[15px] text-muted">
+                  <p className="text-base text-muted">
                     {formatShortDate(e.from)} to {e.current || !e.to ? "present" : formatShortDate(e.to)}
                   </p>
-                  {e.duties && <p className="mt-1 text-[15px]">{e.duties}</p>}
+                  {e.duties && <p className="mt-1 text-base">{e.duties}</p>}
                 </li>
               ))}
             </ul>
@@ -113,17 +113,17 @@ export function ProfileView({
               {p.publications.map((pub, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
                   <p className="font-semibold">{pub.title}</p>
-                  <p className="text-[15px] text-muted">
+                  <p className="text-base text-muted">
                     {pub.journal}, {pub.year}
                   </p>
-                  <p className="mt-1 text-[15px]">{pub.authors}</p>
+                  <p className="mt-1 text-base">{pub.authors}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Badge tone={pub.status === "published" ? "success" : "warning"}>{PUB_STATUS[pub.status]}</Badge>
                     <Badge tone="teal">{ordinal(pub.authorPosition)} author</Badge>
                     <Badge>{ARTICLE_TYPE[pub.articleType]}</Badge>
                     {pub.quartile && <Badge tone="sand">{pub.quartile}</Badge>}
                     {pub.doi && (
-                      <a className="text-[15px]" href={pub.doi.startsWith("http") ? pub.doi : `https://doi.org/${pub.doi}`} target="_blank" rel="noreferrer">
+                      <a className="text-base" href={pub.doi.startsWith("http") ? pub.doi : `https://doi.org/${pub.doi}`} target="_blank" rel="noreferrer">
                         {pub.doi}
                       </a>
                     )}
@@ -163,10 +163,10 @@ export function ProfileView({
               {p.references.map((r, i) => (
                 <li key={i}>
                   <p className="font-semibold">{r.name}</p>
-                  <p className="text-[15px] text-muted">
+                  <p className="text-base text-muted">
                     {[r.designation, r.organisation].filter(Boolean).join(", ")}
                   </p>
-                  <p className="text-[15px]">{[r.email, r.phone].filter(Boolean).join(" · ")}</p>
+                  <p className="text-base">{[r.email, r.phone].filter(Boolean).join(" · ")}</p>
                 </li>
               ))}
             </ul>
@@ -194,11 +194,11 @@ export function DocumentList({ docs }: { docs: { id: number; kind: string; filen
             href={`/api/files/${d.id}`}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-3 rounded-[4px] border border-line px-3 py-2.5 no-underline transition-colors duration-150 hover:border-teal hover:bg-tint"
+            className="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 no-underline transition-colors duration-150 hover:border-teal hover:bg-tint"
           >
             <FileText className="size-5 shrink-0 text-teal" aria-hidden />
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold text-ink">{d.label || documentKindLabel(d.kind)}</span>
+              <span className="block truncate text-base font-semibold text-ink">{d.label || documentKindLabel(d.kind)}</span>
               <span className="block truncate text-sm text-muted">{d.filename}</span>
             </span>
           </a>

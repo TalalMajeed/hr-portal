@@ -9,7 +9,7 @@ export function CopyLink({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <code className="min-w-0 max-w-full truncate rounded-[4px] bg-off px-2 py-1 text-sm text-ink">{url}</code>
+      <code className="min-w-0 max-w-full truncate rounded-lg bg-off px-2 py-1 text-sm text-ink">{url}</code>
       <button
         type="button"
         className={buttonClass("ghost", "sm")}

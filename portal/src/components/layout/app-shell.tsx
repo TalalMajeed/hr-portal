@@ -1,54 +1,104 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
+import { desc, eq, sql } from "drizzle-orm";
 import { LogOut } from "lucide-react";
+import { db } from "@/lib/db";
+import { emails } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth";
-import { ROLE_HOME, ROLE_LABELS } from "@/lib/constants";
+import { ROLE_HOME, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
+import { relativeDays, formatDateTime } from "@/lib/format";
 import { signOutAction } from "@/actions/auth";
 import { Logo } from "./logo";
 import { MobileNav } from "./mobile-nav";
-import { NavLinks } from "./nav-links";
-import { navFor } from "./nav-items";
+import { Sidebar } from "./sidebar";
+import { SearchPalette } from "./search-palette";
+import { Notifications, type NotificationItem } from "./notifications";
+import { SIDEBAR_COOKIE, searchablePages, sectionsFor } from "./nav-items";
 
-function UserBlock({ user }: { user: SessionUser }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <a href="/account" className="min-w-0 no-underline">
-        <p className="truncate text-[15px] font-semibold text-ink">{user.name}</p>
-        <p className="truncate text-sm text-muted">{ROLE_LABELS[user.role]}</p>
-      </a>
-      <form action={signOutAction}>
-        <button type="submit" className="inline-flex size-11 items-center justify-center rounded-[4px] text-muted hover:bg-off hover:text-teal" aria-label="Sign out" title="Sign out">
-          <LogOut className="size-5" />
-        </button>
-      </form>
-    </div>
-  );
+function initials(name: string) {
+  const words = name.replace(/\b(Dr|Prof|Mr|Ms|Mrs|Justice)\.?\s|\(R\)\s?/g, "").trim().split(/\s+/);
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
 }
 
-/** The signed-in layout: sidebar on desktop, top bar with a menu on phones and tablets. */
-export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
-  const items = [...navFor(user.role), { href: "/account", label: "My account", icon: "user" }];
+function capitalise(text: string) {
+  return text ? text[0].toUpperCase() + text.slice(1) : text;
+}
+
+/** Where a notification about an application or position should open, for this user's role. */
+function notificationHref(user: SessionUser, e: { applicationId: number | null; positionId: number | null }) {
+  if (user.role === "candidate") return e.applicationId ? `/me/applications/${e.applicationId}` : "/me";
+  if (STAFF_ROLES.includes(user.role)) {
+    if (e.applicationId) return `/admin/applications/${e.applicationId}`;
+    if (e.positionId) return `/admin/positions/${e.positionId}`;
+  }
+  return ROLE_HOME[user.role];
+}
+
+/** The signed-in layout: collapsible sidebar, a title bar with search and notifications, and the page. */
+export async function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
+  const jar = await cookies();
+  const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "1";
+  const sections = sectionsFor(user.role);
+  const home = ROLE_HOME[user.role];
+
+  const latest = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(8);
+  const seenAt = user.notificationsSeenAt ?? "";
+  const unread = (
+    await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(emails)
+      .where(sql`${emails.toUserId} = ${user.id} and ${emails.createdAt} > ${seenAt}`)
+  )[0]?.n ?? 0;
+  const items: NotificationItem[] = latest.map((e) => ({
+    id: e.id,
+    subject: e.subject,
+    when: capitalise(`${relativeDays(e.createdAt)} · ${formatDateTime(e.createdAt)}`),
+    href: notificationHref(user, e),
+    unread: e.createdAt > seenAt,
+  }));
+  const allHref = user.role === "candidate" ? "/me#messages" : ["super_admin", "hr"].includes(user.role) ? "/admin/emails" : home;
+
+  const mobileItems = [...sections.map((s) => ({ href: s.href, label: s.label, icon: s.icon, exact: s.exact, match: s.match })), { href: "/account", label: "My account", icon: "user" }];
+  const userInfo = { name: user.name, roleLabel: ROLE_LABELS[user.role], initials: initials(user.name) };
+
   return (
-    <div className="flex min-h-dvh flex-col lg:flex-row">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-hairline bg-white lg:flex no-print">
-        <div className="flex h-16 items-center border-b border-hairline px-5">
-          <Logo href={ROLE_HOME[user.role]} />
-        </div>
-        <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-4">
-          <NavLinks items={items} />
-        </nav>
-        <div className="border-t border-hairline px-4 py-3">
-          <UserBlock user={user} />
-        </div>
-      </aside>
-      <header className="sticky top-0 z-50 border-b border-hairline bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] lg:hidden no-print">
-        <div className="relative flex h-16 items-center justify-between px-4">
-          <Logo href={ROLE_HOME[user.role]} className="h-9 w-auto" />
-          <MobileNav items={items} footer={<UserBlock user={user} />} />
-        </div>
-      </header>
-      <main id="main" className="min-w-0 flex-1 bg-off">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
-      </main>
+    <div className="flex min-h-dvh">
+      <Sidebar sections={sections} homeHref={home} user={userInfo} initialCollapsed={collapsed} signOut={signOutAction} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-50 border-b border-line bg-white/90 backdrop-blur no-print">
+          <div className="relative flex h-14 items-center gap-2 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-1 lg:hidden">
+              <MobileNav
+                items={mobileItems}
+                footer={
+                  <div className="flex items-center justify-between gap-3">
+                    <a href="/account" className="flex min-w-0 items-center gap-2.5 no-underline">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-sm font-semibold text-teal-dark">{userInfo.initials}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-base font-medium text-ink">{user.name}</span>
+                        <span className="block truncate text-sm text-muted">{userInfo.roleLabel}</span>
+                      </span>
+                    </a>
+                    <form action={signOutAction}>
+                      <button type="submit" className="inline-flex size-8 items-center justify-center rounded-lg text-muted hover:bg-off hover:text-ink" aria-label="Sign out">
+                        <LogOut className="size-4" />
+                      </button>
+                    </form>
+                  </div>
+                }
+              />
+              <Logo href={home} className="h-7 w-auto" />
+            </div>
+            <div className="flex flex-1 justify-end sm:justify-start">
+              <SearchPalette pages={searchablePages(user.role)} />
+            </div>
+            <Notifications items={items} unread={unread} allHref={allHref} />
+          </div>
+        </header>
+        <main id="main" className="min-w-0 flex-1 bg-off">
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

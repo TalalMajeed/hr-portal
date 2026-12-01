@@ -13,51 +13,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import * as schema from "../src/lib/db/schema";
-import type { Role } from "../src/lib/db/schema";
 
-export const DEV_PASSWORD = "DevPass-2026";
-
-type Account = {
-  email: string;
-  name: string;
-  role: Role;
-  designation: string;
-  organisation: string;
-  department?: string;
-  discipline?: string;
-  /** External reviewers and panelists sign in through /x/<token> instead of a password. */
-  externalToken?: string;
-};
-
-export const DEV_ACCOUNTS: Account[] = [
-  { email: "superadmin@du.test", name: "Dev Super Admin", role: "super_admin", designation: "IT Manager", organisation: "Daanish University", department: "Information Technology" },
-  { email: "ed@du.test", name: "Dev Executive Director", role: "ed", designation: "Executive Director", organisation: "Daanish University" },
-  { email: "hr@du.test", name: "Dev HR Officer", role: "hr", designation: "Recruitment Officer", organisation: "Daanish University", department: "Human Resources" },
-  { email: "lead@du.test", name: "Dev Hiring Lead", role: "hiring_lead", designation: "Dean of Sciences", organisation: "Daanish University", department: "Mathematics", discipline: "Mathematics" },
-  { email: "reviewer@du.test", name: "Dev Reviewer", role: "reviewer", designation: "Associate Professor", organisation: "Daanish University", discipline: "Mathematics" },
-  { email: "panel@du.test", name: "Dev Panel Member", role: "panel", designation: "Professor", organisation: "Daanish University", discipline: "Mathematics" },
-  { email: "board@du.test", name: "Dev Board Member", role: "board", designation: "Chairperson, Selection Board", organisation: "Daanish University" },
-  { email: "agency@du.test", name: "Dev Agency", role: "agency", designation: "Executive search", organisation: "Dev Recruiters" },
-  { email: "candidate@du.test", name: "Dev Candidate", role: "candidate", designation: "", organisation: "" },
-  {
-    email: "external.reviewer@du.test",
-    name: "Dev External Reviewer",
-    role: "reviewer",
-    designation: "Professor",
-    organisation: "Partner University",
-    discipline: "Mathematics",
-    externalToken: "dev-external-reviewer-link-000000",
-  },
-  {
-    email: "external.panel@du.test",
-    name: "Dev External Panelist",
-    role: "panel",
-    designation: "Professor",
-    organisation: "Partner University",
-    discipline: "Mathematics",
-    externalToken: "dev-external-panel-link-0000000000",
-  },
-];
+import { DEV_ACCOUNTS, DEV_PASSWORD } from "./dev-accounts";
 
 function assertLocal(url: string) {
   const host = new URL(url).hostname;
