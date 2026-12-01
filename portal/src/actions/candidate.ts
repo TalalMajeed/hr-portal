@@ -207,6 +207,28 @@ export async function deleteProfileDocumentAction(_: ActionState, fd: FormData):
 /* Apply (C5 to C8)                                                    */
 /* ------------------------------------------------------------------ */
 
+/** B3: opening the application form starts a draft, so the candidate finds it on their dashboard later. */
+export async function startApplicationAction(positionId: number): Promise<void> {
+  const user = await assertUser(["candidate"]);
+  if (!Number.isInteger(positionId) || !user.emailVerified) return;
+  const row = (
+    await db
+      .select({ position: positions, advert: adverts })
+      .from(positions)
+      .innerJoin(adverts, eq(adverts.positionId, positions.id))
+      .where(eq(positions.id, positionId))
+  )[0];
+  if (!row || !row.advert.publishedAt || !advertIsOpen(row.advert)) return;
+  const created = await db
+    .insert(applications)
+    .values({ positionId, candidateId: user.id, status: "draft", answers: {}, consent: false })
+    .onConflictDoNothing()
+    .returning({ id: applications.id });
+  if (!created.length) return;
+  await audit(user.id, "draft_started", "application", created[0].id, row.position.code);
+  revalidatePath("/me");
+}
+
 export async function saveApplicationAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safe(async () => {
     const user = await assertUser(["candidate"]);

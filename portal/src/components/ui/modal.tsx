@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { buttonClass, type ButtonSize, type ButtonVariant } from "./button";
 import { IconTile } from "./card";
@@ -22,11 +23,13 @@ type ModalProps = {
   description?: ReactNode;
   icon?: ReactNode;
   size?: keyof typeof SIZES;
+  /** Render on the page body. Needed when the popup is opened from the blurred title bar, which would otherwise trap its backdrop. Not for popups whose fields belong to a form outside them. */
+  portal?: boolean;
   children: ReactNode;
 };
 
 /** A popup over the page: closes with Esc, the X or a click outside, and keeps the page from scrolling behind it. */
-export function Modal({ open, onClose, title, description, icon, size = "md", children }: ModalProps) {
+export function Modal({ open, onClose, title, description, icon, size = "md", portal = false, children }: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -46,7 +49,7 @@ export function Modal({ open, onClose, title, description, icon, size = "md", ch
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  const node = (
     <div className="overlay-in fixed inset-0 z-[90] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6" onMouseDown={onClose}>
       <div
         ref={panel}
@@ -72,6 +75,7 @@ export function Modal({ open, onClose, title, description, icon, size = "md", ch
       </div>
     </div>
   );
+  return portal ? createPortal(node, document.body) : node;
 }
 
 /** Padding for simple popup content. Wizards bring their own layout. */

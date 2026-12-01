@@ -13,7 +13,8 @@ import { advertIsOpen, getProfile, postByCode, profileDocuments } from "@/lib/ca
 import { documentKindLabel } from "@/lib/constants";
 import { formatDateTime, relativeDays } from "@/lib/format";
 import { ACCEPT_ATTR } from "@/lib/uploads";
-import { saveApplicationAction } from "@/actions/candidate";
+import { saveApplicationAction, startApplicationAction } from "@/actions/candidate";
+import { StartDraft } from "@/components/candidate/start-draft";
 import { PageHeader } from "@/components/ui/page-header";
 import { IconTile } from "@/components/ui/card";
 import { Checkbox, Field, Input, Textarea } from "@/components/ui/field";
@@ -225,6 +226,7 @@ export default async function ApplyPage({ params }: PageProps<"/me/apply/[code]"
         title={`Apply: ${p.title}`}
         description={`${p.department} · closes ${formatDateTime(a.closingAt)} PKT (${relativeDays(a.closingAt)})`}
       />
+      {!app && <StartDraft positionId={p.id} start={startApplicationAction} />}
       <div className="w-full max-w-3xl overflow-hidden rounded-xl border border-line bg-white">
         <Wizard
           action={saveApplicationAction}

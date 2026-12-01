@@ -41,7 +41,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
   const sections = sectionsFor(user.role);
   const home = ROLE_HOME[user.role];
 
-  const latest = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(8);
+  const latest = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(15);
   const seenAt = user.notificationsSeenAt ?? "";
   const unread = (
     await db
@@ -53,10 +53,13 @@ export async function AppShell({ user, children }: { user: SessionUser; children
     id: e.id,
     subject: e.subject,
     when: capitalise(`${relativeDays(e.createdAt)} · ${formatDateTime(e.createdAt)}`),
-    href: notificationHref(user, e),
+    // A link only when the message is about one record; the home page is not worth a button.
+    href: notificationHref(user, e) === home ? "" : notificationHref(user, e),
     unread: e.createdAt > seenAt,
+    body: e.body,
   }));
-  const allHref = user.role === "candidate" ? "/me#messages" : ["super_admin", "hr"].includes(user.role) ? "/admin/emails" : home;
+  // Only HR and the super admin have a page that lists every email; everyone else reads messages in the bell.
+  const allHref = ["super_admin", "hr"].includes(user.role) ? "/admin/emails" : undefined;
 
   const mobileItems = [...sections.map((s) => ({ href: s.href, label: s.label, icon: s.icon, exact: s.exact, match: s.match })), { href: "/account", label: "My account", icon: "user" }];
   const userInfo = { name: user.name, roleLabel: ROLE_LABELS[user.role], initials: initials(user.name) };

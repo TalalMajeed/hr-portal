@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { Briefcase, CalendarDays, FilePen, FileUp, Gift, Inbox, ListTodo, Mail, UserRound } from "lucide-react";
+import { Briefcase, CalendarDays, FilePen, FileUp, Gift, ListTodo, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
-import { adverts, applications, documentRequests, emails, events, offers, positions, type ApplicationStatus } from "@/lib/db/schema";
+import { adverts, applications, documentRequests, events, offers, positions, type ApplicationStatus } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { advertIsOpen, getProfile, invitationCutoff, profileDocuments } from "@/lib/candidate";
 import { ACCEPT_ATTR } from "@/lib/uploads";
 import { formatDate, formatDateTime, formatShortDate, relativeDays } from "@/lib/format";
-import { fulfilDocumentRequestAction } from "@/actions/candidate";
+import { fulfilDocumentRequestAction, withdrawApplicationAction } from "@/actions/candidate";
 import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { ApplicationStatusBadge } from "@/components/ui/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -89,8 +91,9 @@ export default async function CandidateDashboard() {
   const requests = appIds.length
     ? await db.select().from(documentRequests).where(and(inArray(documentRequests.applicationId, appIds), eq(documentRequests.status, "open")))
     : [];
-  const messages = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(10);
   const drafts = apps.filter((a) => a.app.status === "draft" && advertIsOpen(a.advert));
+  // Started but never sent before the post closed: still listed, so nothing silently disappears.
+  const lapsed = apps.filter((a) => a.app.status === "draft" && !advertIsOpen(a.advert));
   const submitted = apps.filter((a) => a.app.status !== "draft");
   const active = submitted.filter((a) => !["withdrawn", "not_selected"].includes(a.app.status));
 
@@ -111,7 +114,7 @@ export default async function CandidateDashboard() {
     <>
       <PageHeader
         title={`Welcome, ${user.name.split(" ")[0]}`}
-        description="What needs your attention, then every application and message from DU HR."
+        description="What needs your attention, then every application you have started or sent."
         actions={
           <ButtonLink href="/#positions">
             <Briefcase aria-hidden /> Browse jobs
@@ -200,14 +203,14 @@ export default async function CandidateDashboard() {
           <CardHeader
             icon={<Briefcase />}
             title="My applications"
-            description={submitted.length ? `${submitted.length} submitted` : undefined}
+            description={[drafts.length ? `${drafts.length} in progress` : "", submitted.length ? `${submitted.length} submitted` : ""].filter(Boolean).join(" · ") || undefined}
             actions={
               <ButtonLink href="/#positions" size="sm" variant="secondary">
                 Find another job
               </ButtonLink>
             }
           />
-          {submitted.length === 0 ? (
+          {apps.length === 0 ? (
             <div className="p-5">
               <EmptyState title="You haven't applied yet" action={<ButtonLink href="/#positions">See open positions</ButtonLink>}>
                 Your profile is reused for every application, so applying takes a few minutes once it&apos;s complete.
@@ -215,6 +218,41 @@ export default async function CandidateDashboard() {
             </div>
           ) : (
             <ul className="divide-y divide-hairline">
+              {drafts.map(({ app, position, advert }) => (
+                <li key={app.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{position.title}</p>
+                    <p className="text-sm text-muted">
+                      {position.department} · started {formatShortDate(app.createdAt)} · not submitted yet
+                      {advert ? ` · closes ${formatDate(advert.closingAt)} (${relativeDays(advert.closingAt)})` : ""}
+                    </p>
+                  </div>
+                  <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+                    <Badge tone="warning">Draft</Badge>
+                    <ActionForm action={withdrawApplicationAction} showSuccess={false}>
+                      <input type="hidden" name="applicationId" value={app.id} />
+                      <ConfirmButton question="Discard this draft?" confirmText="Discard">
+                        Discard
+                      </ConfirmButton>
+                    </ActionForm>
+                    <ButtonLink href={`/me/apply/${position.code}`} size="sm">
+                      Continue
+                    </ButtonLink>
+                  </div>
+                </li>
+              ))}
+              {lapsed.map(({ app, position, advert }) => (
+                <li key={app.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{position.title}</p>
+                    <p className="text-sm text-muted">
+                      {position.department} · started {formatShortDate(app.createdAt)}
+                      {advert ? ` · closed ${formatDate(advert.closingAt)}` : ""}
+                    </p>
+                  </div>
+                  <Badge>Closed before you submitted</Badge>
+                </li>
+              ))}
               {submitted.map(({ app, position }) => (
                 <li key={app.id} className="px-5 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -232,29 +270,6 @@ export default async function CandidateDashboard() {
                     </div>
                   </div>
                   <Steps status={app.status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader icon={<Mail />} title="Messages" description="Every email DU has sent you, newest first" />
-          {messages.length === 0 ? (
-            <div className="flex items-center gap-2 px-5 py-4 text-muted">
-              <Inbox className="size-4" aria-hidden /> No messages yet.
-            </div>
-          ) : (
-            <ul className="divide-y divide-hairline">
-              {messages.map((m) => (
-                <li key={m.id}>
-                  <details className="group px-5 py-3">
-                    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-                      <span className="min-w-0 font-medium text-ink group-open:text-teal-dark">{m.subject}</span>
-                      <span className="text-sm text-muted">{formatDateTime(m.createdAt)}</span>
-                    </summary>
-                    <p className="mt-2 whitespace-pre-line break-words text-base">{m.body}</p>
-                  </details>
                 </li>
               ))}
             </ul>
