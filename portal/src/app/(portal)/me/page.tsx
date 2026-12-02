@@ -6,7 +6,7 @@ import { adverts, applications, documentRequests, events, offers, positions, typ
 import { requireUser } from "@/lib/auth";
 import { advertIsOpen, getProfile, invitationCutoff, profileDocuments } from "@/lib/candidate";
 import { ACCEPT_ATTR } from "@/lib/uploads";
-import { formatDate, formatDateTime, formatShortDate, relativeDays } from "@/lib/format";
+import { firstName, formatDate, formatDateTime, formatShortDate, relativeDays } from "@/lib/format";
 import { fulfilDocumentRequestAction, withdrawApplicationAction } from "@/actions/candidate";
 import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -113,7 +113,7 @@ export default async function CandidateDashboard() {
   return (
     <>
       <PageHeader
-        title={`Welcome, ${user.name.split(" ")[0]}`}
+        title={`Welcome, ${firstName(user.name)}`}
         description="What needs your attention, then every application you have started or sent."
         actions={
           <ButtonLink href="/#positions">

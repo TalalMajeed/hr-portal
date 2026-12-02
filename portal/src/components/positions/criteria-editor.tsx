@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { Criterion, CriterionType } from "@/lib/db/schema";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { useFormResync } from "@/components/ui/use-form-resync";
 
 const TYPES: { value: CriterionType; label: string; valueLabel: string }[] = [
   { value: "qualification", label: "Minimum qualification", valueLabel: "Degree level" },
@@ -26,18 +27,19 @@ export function CriteriaEditor({
   documentKinds: { value: string; label: string }[];
 }) {
   const [items, setItems] = useState<Criterion[]>(initial);
+  const [resyncRef, version] = useFormResync<HTMLInputElement>();
   const update = (i: number, patch: Partial<Criterion>) => setItems((xs) => xs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   const add = () => setItems((xs) => [...xs, { key: "", type: "qualification", label: "", value: "", mandatory: true }]);
 
   return (
     <div className="grid gap-4">
-      <input type="hidden" name="items" value={JSON.stringify(items)} />
+      <input ref={resyncRef} type="hidden" name="items" value={JSON.stringify(items)} />
       {items.length === 0 && <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-base text-muted">No criteria yet. Add the minimum qualification, experience and any other condition.</p>}
       <ol className="grid gap-4">
         {items.map((c, i) => {
           const t = TYPES.find((x) => x.value === c.type)!;
           return (
-            <li key={i} className="rounded-xl border border-line bg-off/40 p-4">
+            <li key={`${i}-${version}`} className="rounded-xl border border-line bg-off/40 p-4">
               <p className="mb-3 text-sm font-medium text-muted">Criterion {i + 1}</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Type" htmlFor={`c-type-${i}`}>

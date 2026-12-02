@@ -57,7 +57,7 @@ export function Modal({ open, onClose, title, description, icon, size = "md", po
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
         onMouseDown={(e) => e.stopPropagation()}
-        className={cn("sheet-in flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-white sm:rounded-xl", SIZES[size])}
+        className={cn("sheet-in flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-white text-left text-base font-normal text-ink sm:rounded-xl", SIZES[size])}
       >
         <div className="flex items-start gap-3 border-b border-hairline px-5 py-4">
           {icon && <IconTile>{icon}</IconTile>}

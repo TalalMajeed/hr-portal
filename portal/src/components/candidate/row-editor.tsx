@@ -7,6 +7,7 @@ import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field"
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useFormResync } from "@/components/ui/use-form-resync";
 import { cn } from "@/components/ui/cn";
 
 export type RowField = {
@@ -51,6 +52,7 @@ export function RowEditor({
   const [rows, setRows] = useState<Row[]>(() => initial.map((values, i) => ({ id: i + 1, values })));
   const [state, formAction] = useActionState(action, null);
   const msgRef = useRef<HTMLDivElement>(null);
+  const [resyncRef, version] = useFormResync<HTMLInputElement>();
   useEffect(() => {
     if (state) msgRef.current?.focus();
   }, [state]);
@@ -62,7 +64,7 @@ export function RowEditor({
 
   return (
     <form action={formAction} className="grid gap-4">
-      <input type="hidden" name="section" value={section} />
+      <input ref={resyncRef} type="hidden" name="section" value={section} />
       <input type="hidden" name="rows" value={JSON.stringify(rows.map((r) => r.values))} />
       <div ref={msgRef} tabIndex={-1} className="outline-none empty:hidden">
         {state?.error && <Notice tone="error">{state.error}</Notice>}
@@ -70,7 +72,7 @@ export function RowEditor({
       </div>
       {rows.length === 0 && <p className="text-base text-muted">{emptyText}</p>}
       {rows.map((row, index) => (
-        <fieldset key={row.id} className="rounded-xl border border-line bg-off/60 p-4">
+        <fieldset key={`${row.id}-${version}`} className="rounded-xl border border-line bg-off/60 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <legend className="text-base font-semibold">
               {itemLabel} {index + 1}

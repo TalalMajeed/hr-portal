@@ -31,6 +31,10 @@ export function ActionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const msgRef = useRef<HTMLDivElement>(null);
   const modal = useModal();
+  // What each dropdown held when the form was sent. React clears a form after its action
+  // runs, and a dropdown then falls back to the option it had when the page first loaded,
+  // not the one just saved. Putting the sent value back keeps the screen and the record in step.
+  const sent = useRef<Map<HTMLSelectElement, string>>(new Map());
 
   useEffect(() => {
     if (!state) return;
@@ -43,8 +47,28 @@ export function ActionForm({
   }, [state, resetOnSuccess, showSuccess, closeOnSuccess, modal]);
 
   return (
-    <form ref={formRef} action={formAction} className={className} noValidate={false}>
-      <div ref={msgRef} tabIndex={-1} className="outline-none empty:hidden">
+    <form
+      ref={formRef}
+      action={formAction}
+      className={className}
+      noValidate={false}
+      onSubmit={(e) => {
+        sent.current = new Map([...e.currentTarget.querySelectorAll("select")].map((el) => [el, el.value]));
+      }}
+      onReset={() => {
+        if (resetOnSuccess) return;
+        const values = sent.current;
+        setTimeout(() => {
+          for (const [el, value] of values) {
+            if (!el.isConnected) continue;
+            for (const option of el.options) option.defaultSelected = option.value === value;
+            el.value = value;
+          }
+        });
+      }}
+    >
+      {/* Spans every column when the form is a grid, so the message never squeezes a field. */}
+      <div ref={msgRef} tabIndex={-1} className="col-span-full outline-none empty:hidden">
         {state?.error && (
           <Notice tone="error" className="mb-4">
             {state.error}

@@ -255,7 +255,7 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
               icon={<Users />}
               title="Applications"
               description={`Showing ${filtered.length} of ${enriched.length}. Tick applications, then move them to a list or assign reviewers below.`}
-              minWidth={760}
+              minWidth={720}
             >
               <THead>
                 <tr>
@@ -279,8 +279,8 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                       <Link href={`/admin/applications/${r.app.id}`} className="font-semibold">
                         {r.candidate.name}
                       </Link>
-                      <p className="whitespace-nowrap text-sm text-muted">
-                        {r.app.appNo} · {formatShortDate(r.app.submittedAt)}
+                      <p className="text-sm text-muted">
+                        <span className="whitespace-nowrap">{r.app.appNo}</span> · <span className="whitespace-nowrap">{formatShortDate(r.app.submittedAt)}</span>
                       </p>
                     </TD>
                     <TD>
@@ -300,11 +300,13 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                         <ApplicationStatusBadge status={r.app.status} />
                       </div>
                     </TD>
-                    <TD className="whitespace-nowrap text-right tabular-nums">
-                      {r.reviewed} of {r.assigned}
+                    <TD className="text-right tabular-nums">
+                      <span className="whitespace-nowrap">
+                        {r.reviewed} of {r.assigned}
+                      </span>
                       {r.avg !== null && (
                         <p className="text-sm text-muted">
-                          avg {round1(r.avg)} · spread {round1(r.sd)}
+                          <span className="whitespace-nowrap">avg {round1(r.avg)}</span> <span className="whitespace-nowrap">spread {round1(r.sd)}</span>
                         </p>
                       )}
                     </TD>

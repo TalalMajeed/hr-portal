@@ -116,3 +116,8 @@ export function round1(n: number | null | undefined) {
 export function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
+
+/** The name to greet someone by: the first word that is not a title such as Dr. or Prof. */
+export function firstName(name: string) {
+  return name.split(" ").find((w) => w && !/^(Dr|Prof|Mr|Ms|Mrs|Engr|Justice|\(R\))\.?$/i.test(w)) ?? name;
+}

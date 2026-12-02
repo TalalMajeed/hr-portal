@@ -29,7 +29,7 @@ import { visiblePositionIds } from "@/lib/access";
 import { closeExpiredAdverts } from "@/lib/adverts";
 import { pendingApprovals, type PendingItem } from "@/lib/approvals";
 import { ROLE_LABELS, ROUND_LABELS, STAFF_ROLES, STAGES } from "@/lib/constants";
-import { formatDateTime, formatTime, relativeDays } from "@/lib/format";
+import { firstName as firstNameOf, formatDateTime, formatTime, relativeDays } from "@/lib/format";
 import { approvalStepAction } from "@/actions/positions";
 import { advertStatusAction } from "@/actions/adverts";
 import { shortlistApprovalAction } from "@/actions/shortlisting";
@@ -386,7 +386,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
     r.entity === "position" && r.entityId ? `/admin/positions/${r.entityId}` : r.entity === "application" && r.entityId ? `/admin/applications/${r.entityId}` : null;
 
   const pktHour = (now.getUTCHours() + 5) % 24;
-  const firstName = user.name.split(" ").find((w) => !/^(Dr|Prof|Mr|Ms|Mrs|Justice|\(R\))\.?$/.test(w)) ?? user.name;
+  const firstName = firstNameOf(user.name);
   const canCreate = ["super_admin", "hr", "hiring_lead"].includes(user.role);
   const owedTotal = [...owedByPos.values()].reduce((s, n) => s + n, 0);
 

@@ -4,7 +4,7 @@ import { ArrowRight, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileTex
 import { db } from "@/lib/db";
 import { applications, positions, reviewAssignments, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
-import { formatShortDate } from "@/lib/format";
+import { firstName, formatShortDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -58,7 +58,7 @@ export default async function ReviewListPage() {
             <Stat label="Assigned" value={rows.length} hint={`${byPosition.size} ${byPosition.size === 1 ? "position" : "positions"}`} icon={<ClipboardList />} />
             <Stat label="To score" value={open} hint={inProgress ? `${inProgress} started` : "None started"} icon={<Clock />} tone={open ? "warning" : "neutral"} />
             <Stat label="Submitted" value={done} hint={`${pct}% done`} icon={<CheckCircle2 />} tone="success" />
-            <Stat label="Next up" value={next ? next.candidate.name.split(" ")[0] : "All done"} hint={next ? next.app.appNo : "Thank you"} icon={<ClipboardCheck />} />
+            <Stat label="Next up" value={next ? firstName(next.candidate.name) : "All done"} hint={next ? next.app.appNo : "Thank you"} icon={<ClipboardCheck />} />
           </StatGrid>
 
           <Card>

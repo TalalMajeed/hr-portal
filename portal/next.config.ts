@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // No floating dev badge: it gets into screenshots and screen recordings.
+  devIndicators: false,
   async headers() {
     return [
       {
