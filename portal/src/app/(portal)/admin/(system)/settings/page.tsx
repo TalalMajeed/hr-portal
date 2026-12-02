@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { settings } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
-import { saveSettingsAction } from "@/actions/admin";
-import { FROM_ADDRESS, mailConfigured } from "@/lib/email";
-import { CalendarDays, Database, Mail, Plug, SlidersHorizontal, Video } from "lucide-react";
+import { saveSettingsAction, sendTestEmailAction } from "@/actions/admin";
+import { mailConfigured } from "@/lib/email";
+import { mailDescription } from "@/lib/mailer";
+import { CalendarDays, Database, Mail, Plug, Send, SlidersHorizontal, Video } from "lucide-react";
+import { DialogButton, ModalBody } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
@@ -15,7 +17,7 @@ import { ButtonAnchor } from "@/components/ui/button";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  await requireUser(["super_admin"]);
+  const me = await requireUser(["super_admin"]);
   const s = Object.fromEntries((await db.select().from(settings)).map((r) => [r.key, r.value]));
   const zoom = !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
   return (
@@ -76,11 +78,36 @@ export default async function SettingsPage() {
                 </IconTile>
                 <div className="min-w-0">
                   <p className="font-semibold text-ink">Email</p>
-                  <p className="break-words text-sm text-muted">
-                    {mailConfigured()
-                      ? `Delivered through Resend from ${FROM_ADDRESS}, with a copy kept in the record.`
-                      : "Not connected. Emails are kept in the portal record but not sent. Set RESEND_API_KEY and MAIL_FROM to deliver them."}
-                  </p>
+                  <p className="break-words text-sm text-muted">{mailDescription()}</p>
+                  {mailConfigured() && (
+                    <DialogButton
+                      variant="secondary"
+                      size="sm"
+                      className="mt-2"
+                      label={
+                        <>
+                          <Send aria-hidden /> Send a test email
+                        </>
+                      }
+                      title="Send a test email"
+                      description="Sends one short email straight through the mail server."
+                      icon={<Send />}
+                      modalSize="sm"
+                    >
+                      <ActionForm action={sendTestEmailAction}>
+                        <ModalBody className="grid gap-4">
+                          <Field label="Send to" htmlFor="test-to" required>
+                            <Input id="test-to" name="to" type="email" autoComplete="email" defaultValue={me.email} placeholder="name@example.com" required />
+                          </Field>
+                          <div className="flex justify-end">
+                            <SubmitButton pendingText="Sending…">
+                              <Send aria-hidden /> Send test email
+                            </SubmitButton>
+                          </div>
+                        </ModalBody>
+                      </ActionForm>
+                    </DialogButton>
+                  )}
                 </div>
               </li>
               <li className="flex items-start gap-3">

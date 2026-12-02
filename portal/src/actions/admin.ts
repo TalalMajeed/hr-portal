@@ -8,6 +8,7 @@ import { emailTemplates, jdTemplates, settings, users, type JdContent, type Role
 import { assertUser, newToken } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { appUrl, sendTemplate } from "@/lib/email";
+import { deliverMail, isUndeliverable, mailProvider } from "@/lib/mailer";
 import { done, fail, lines, num, safe, str, type ActionState } from "@/lib/action-state";
 
 const ASSIGNABLE: Record<"super_admin" | "hr", Role[]> = {
@@ -140,6 +141,26 @@ export async function deleteJdTemplateAction(_: ActionState, fd: FormData): Prom
     await audit(me.id, "jd_template_deleted", "jd_template", id);
     revalidatePath("/admin/templates");
     return done("Template deleted.");
+  });
+}
+
+/** Sends one test email straight through the mail server, so the super admin can see delivery works. */
+export async function sendTestEmailAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const me = await assertUser(["super_admin"]);
+    const parsed = z.email().safeParse(str(fd, "to").toLowerCase());
+    if (!parsed.success) return fail("Enter a valid email address.", { to: "Enter a valid email address." });
+    const to = parsed.data;
+    if (!mailProvider()) return fail("Email delivery is not set up on this server yet.");
+    if (isUndeliverable(to)) return fail("That address can't receive mail. Use a real inbox.", { to: "Use a real inbox." });
+    const result = await deliverMail(
+      to,
+      "DU Job Portal: test email",
+      `This is a test email from the DU Job Portal, sent by ${me.name} from Settings.\n\nIf you can read this, the portal can send email.\n\nDU Human Resources`,
+    );
+    await audit(me.id, result.ok ? "email_test_sent" : "email_test_failed", "settings", null, result.ok ? to : `${to}: ${result.error}`);
+    if (!result.ok) return fail(`The mail server didn't accept it: ${result.error}`);
+    return done(`Sent to ${to}. Check the inbox, and the spam folder if it isn't there in a minute.`);
   });
 }
 

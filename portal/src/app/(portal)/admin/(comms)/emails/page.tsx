@@ -100,7 +100,7 @@ export default async function EmailsPage({ searchParams }: PageProps<"/admin/ema
       <PageHeader title="Emails" description={`Every email the portal sent, from ${FROM_ADDRESS}. A copy stays with the record.`} />
       {!mailConfigured() && (
         <Notice tone="warning" className="mb-5">
-          Email delivery isn&apos;t connected yet, so these emails are stored here and in each candidate&apos;s messages but not sent. Set RESEND_API_KEY to deliver them.
+          Email delivery isn&apos;t connected yet, so these emails are stored here and in each candidate&apos;s messages but not sent. Set the SMTP settings on the server to deliver them.
         </Notice>
       )}
 

@@ -57,7 +57,12 @@ For changes Drizzle can't express (triggers, data fixes), use `npx drizzle-kit g
 
 ### Email
 
-Every email is kept in the portal record (HR sees them under Emails, candidates under Messages). Set `RESEND_API_KEY` and `MAIL_FROM` to deliver them. Until then, the sign-up page shows the verification link so candidates can activate their accounts, and two-step sign-in stays off.
+Every email is kept in the portal record (HR sees them under Emails, each person in the notifications bell). Delivery goes through the university mail server over SMTP (`src/lib/mailer.ts`): set `SMTP_HOST`, `SMTP_PORT` (465, TLS), `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` and `MAIL_FROM_NAME`. Resend (`RESEND_API_KEY`) is a fallback when no SMTP server is set. With neither, nothing is sent and the sign-up page shows the verification link itself.
+
+- Production on Vercel uses `mail.du.edu.pk` from `no-reply-hr@du.edu.pk`. The settings are Production-only, so preview deployments never send mail, and `SMTP_PASS` is a sensitive variable that can't be read back.
+- Keep the SMTP settings out of `.env.local`: the local database is full of test accounts. To try delivery locally, pass them on the command line for one run.
+- Addresses on reserved test domains (`.test`, `.example`, `example.com`) are never sent to, so test accounts don't bounce.
+- Settings, Email, Send a test email (super admin) sends one email straight through the server and shows the server's answer.
 
 ## Repository layout
 
@@ -108,7 +113,7 @@ Run these from `portal/`:
 | --- | --- |
 | Zoom | Real meetings with the waiting room on when `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` are set; otherwise simulated links. Meet and Teams are simulated. |
 | Calendar | Confirmed sessions download as `.ics` invites for Google Calendar and Outlook, updated on reschedule. |
-| Email | Stored in the portal; delivered through Resend when `RESEND_API_KEY` is set. |
+| Email | Stored in the portal; delivered through the university mail server (SMTP, nodemailer) when the SMTP settings are set. |
 | Reminders | Vercel Cron calls `/api/cron/reminders` daily (the Hobby plan limit), and opening the day schedule also sends due reminders. Protected by `CRON_SECRET`. |
 | Data import | CSV import of existing candidates under Import. |
 | Single sign-on, SMS and WhatsApp | Not in this build. |

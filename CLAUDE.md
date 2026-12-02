@@ -18,6 +18,7 @@ DU Job Portal: a recruitment portal for Daanish University, built for a competit
 - `src/proxy.ts` notes the path a signed-out visitor asked for; `requireUser` sends them to `/login?next=...`, and `next` is carried through sign-in, two-step codes, registration and email verification (`src/lib/return-to.ts`), so people land where they were heading.
 - `src/actions/<area>.ts` for server actions, `src/lib/` for domain logic. `src/lib/db/schema.ts` is the single schema.
 - Database: Postgres on Neon (project `du-job-portal`, branches `main` for production and `dev` for local). Every schema change is a migration in `portal/migrations/` made with `npm run db:generate`; never change the database by hand or with `drizzle-kit push`. Production deploys run pending migrations first.
+- Email goes out through the university mail server (`mail.du.edu.pk`, SMTP over TLS, `src/lib/mailer.ts`) using settings that exist only on Vercel Production; `SMTP_PASS` is a sensitive variable. Never put the SMTP settings in `.env.local` or any file in the repo. Locally nothing is sent; emails stay in the record.
 - Uploaded files are stored in Postgres (`document_files`), not on disk: Vercel's filesystem doesn't persist. Uploads are capped at 4 MB because Vercel limits request bodies to 4.5 MB.
 - Logo: `portal/public/du-logo.png`. Deployed on Vercel (project `du-job-portal`, region `sin1`).
 

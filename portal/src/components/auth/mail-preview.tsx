@@ -5,7 +5,7 @@ import { mailConfigured } from "@/lib/email";
 import { Notice } from "@/components/ui/notice";
 
 /**
- * Until a mail provider is connected (RESEND_API_KEY), emails stay in the portal record.
+ * Until a mail server is connected (see lib/mailer), emails stay in the portal record.
  * So candidates can still activate their accounts, the sign-up page shows the
  * verification email here. It disappears as soon as real delivery is set up.
  * Use it only for account verification: never for password resets or sign-in codes.
