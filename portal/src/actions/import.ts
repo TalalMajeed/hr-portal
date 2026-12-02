@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { applicationNotes, positions } from "@/lib/db/schema";
@@ -118,6 +118,7 @@ export async function importCandidatesAction(_: ImportState, fd: FormData): Prom
     }
     await audit(user.id, "candidates_imported", "position", positionId, `${created} of ${table.length - 1} rows`);
     revalidatePath(`/admin/positions/${positionId}/applications`);
+    refresh();
     return { rows: results, created };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "The import failed. Check the file and try again." };

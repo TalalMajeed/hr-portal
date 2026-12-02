@@ -25,7 +25,7 @@ Out of scope for now: payroll, onboarding after an offer is accepted, and studen
 
 ## Live
 
-https://du-job-portal.vercel.app (Vercel, Singapore region, Neon Postgres in Singapore).
+https://careers.du.edu.pk (Vercel, Singapore region, Neon Postgres in Singapore), also at https://du-job-portal.vercel.app. Every link in an email uses careers.du.edu.pk (`APP_URL` on Vercel Production).
 
 ## Getting started
 

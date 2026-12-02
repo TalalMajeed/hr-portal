@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
@@ -188,5 +189,6 @@ export async function toggleTwoFactorAction(_: ActionState, fd: FormData): Promi
   if (enable && !mailConfigured()) return fail("Two-step sign-in needs email delivery. Ask IT to connect the mail service first.");
   await db.update(users).set({ twoFactorEnabled: enable }).where(eq(users.id, user.id));
   await audit(user.id, enable ? "two_factor_enabled" : "two_factor_disabled", "user", user.id);
+  refresh();
   return done(enable ? "Two-step sign-in is on. Next time you sign in, we'll email you a code." : "Two-step sign-in is off.");
 }

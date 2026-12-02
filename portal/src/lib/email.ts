@@ -18,8 +18,10 @@ async function deliver(to: string, subject: string, body: string, emailId: numbe
   if (!result.ok) await audit(null, "email_failed", "email", emailId, result.error);
 }
 
+/** Links in emails always use the portal's public address, careers.du.edu.pk, in production. */
 export function appUrl(path = "") {
-  const base = process.env.APP_URL ?? "http://localhost:3000";
+  const fallback = process.env.VERCEL_ENV === "production" ? "https://careers.du.edu.pk" : "http://localhost:3000";
+  const base = (process.env.APP_URL?.trim() || fallback).replace(/\/+$/, "");
   return `${base}${path}`;
 }
 

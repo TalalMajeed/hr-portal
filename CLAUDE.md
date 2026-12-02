@@ -19,6 +19,7 @@ DU Job Portal: a recruitment portal for Daanish University, built for a competit
 - `src/actions/<area>.ts` for server actions, `src/lib/` for domain logic. `src/lib/db/schema.ts` is the single schema.
 - Database: Postgres on Neon (project `du-job-portal`, branches `main` for production and `dev` for local). Every schema change is a migration in `portal/migrations/` made with `npm run db:generate`; never change the database by hand or with `drizzle-kit push`. Production deploys run pending migrations first.
 - Email goes out through the university mail server (`mail.du.edu.pk`, SMTP over TLS, `src/lib/mailer.ts`) using settings that exist only on Vercel Production; `SMTP_PASS` is a sensitive variable. Never put the SMTP settings in `.env.local` or any file in the repo. Locally nothing is sent; emails stay in the record.
+- Every link in an email uses the public domain `https://careers.du.edu.pk` (`appUrl()` in `src/lib/email.ts`, from `APP_URL` on Vercel Production), never `du-job-portal.vercel.app`.
 - Uploaded files are stored in Postgres (`document_files`), not on disk: Vercel's filesystem doesn't persist. Uploads are capped at 4 MB because Vercel limits request bodies to 4.5 MB.
 - Logo: `portal/public/du-logo.png`. Deployed on Vercel (project `du-job-portal`, region `sin1`).
 
@@ -75,6 +76,7 @@ The production super admin (`admin@du.edu.pk`) is separate; its password is only
 - Build screens from `src/components/ui` (cards, buttons, fields, tables, badges) rather than restyling raw elements, so the look stays consistent. Corners stay small (4 px controls, 6 px cards). Every text input and textarea gets a placeholder with an example value.
 - Every screen works at 375 px wide: forms stack, tables scroll sideways, buttons wrap.
 - Every form uses `ActionForm` or `Wizard` with a server action that returns `done()` or `fail()` from `src/lib/action-state.ts`. Destructive steps use `ConfirmButton`.
+- After every create, update or delete, the screen behind the form is already up to date when the popup closes. Wrap the action body in `safe()`, which calls `refresh()` from `next/cache` on success, so the fresh page comes back in the same response as the result. An action that can't use `safe()` calls `refresh()` itself.
 - Every database call is async and must be awaited. ESLint enforces it (`no-floating-promises` with `checkThenables`, `no-misused-promises`): a Drizzle query that isn't awaited never runs, and an async callback in `.some()` or `.filter()` always counts as true.
 - Every server action re-checks the user (`assertUser(roles)`) and their access (`canManagePosition`, `canViewApplication`), validates input, calls `audit()`, and revalidates what it changed. The audit log is append-only (database triggers).
 - Candidates never see internal notes, scores or panel comments. Panel members see only their assigned, non-conflicted candidates (`panelApplicationIds`).

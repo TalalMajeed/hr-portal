@@ -1,3 +1,5 @@
+import { refresh } from "next/cache";
+
 /** What a server action returns to an <ActionForm>. */
 export type ActionState = { ok?: boolean; error?: string; message?: string; fieldErrors?: Record<string, string> } | null;
 
@@ -33,10 +35,17 @@ export function lines(fd: FormData, key: string) {
     .filter(Boolean);
 }
 
-/** Runs an action body and turns thrown errors into a friendly message. */
+/**
+ * Runs an action body and turns thrown errors into a friendly message.
+ * A success also refreshes the page the person is on, and the fresh data comes back in the
+ * same response as the result, so lists, counts and dashboards are already up to date
+ * when a popup closes, whichever pages the action remembered to revalidate.
+ */
 export async function safe(fn: () => Promise<ActionState> | ActionState): Promise<ActionState> {
   try {
-    return await fn();
+    const result = await fn();
+    if (result?.ok) refresh();
+    return result;
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_")) throw e;
     return fail(e instanceof Error ? e.message : "Something went wrong. Try again.");
