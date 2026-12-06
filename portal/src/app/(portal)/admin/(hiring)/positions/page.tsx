@@ -7,7 +7,8 @@ import { adverts, applications, positions, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { visiblePositionIds } from "@/lib/access";
 import { closeExpiredAdverts } from "@/lib/adverts";
-import { DEPARTMENTS, FACULTY_RANKS, GRADES, STAFF_ROLES, STAGES } from "@/lib/constants";
+import { facultyRanks } from "@/lib/positions";
+import { DEPARTMENTS, GRADES, STAFF_ROLES, STAGES } from "@/lib/constants";
 import { createPositionAction } from "@/actions/positions";
 import { PositionWizardButton } from "@/components/positions/position-wizard";
 import { formatShortDate } from "@/lib/format";
@@ -55,7 +56,7 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
 
   const canCreate = ["super_admin", "hr", "hiring_lead"].includes(user.role);
   const leads = canCreate ? await db.select({ id: users.id, name: users.name, designation: users.designation }).from(users).where(eq(users.role, "hiring_lead")) : [];
-  const wizardData = { departments: [...DEPARTMENTS], grades: GRADES, ranks: FACULTY_RANKS, leads, showLead: user.role !== "hiring_lead" };
+  const wizardData = { departments: [...DEPARTMENTS], grades: GRADES, ranks: await facultyRanks(), leads, showLead: user.role !== "hiring_lead" };
   const newButton = canCreate ? <PositionWizardButton action={createPositionAction} data={wizardData} defaultOpen={sp.new === "1"} /> : undefined;
   // The empty state repeats the button; only the header one opens itself from a ?new=1 link.
   const emptyButton = canCreate ? <PositionWizardButton action={createPositionAction} data={wizardData} /> : undefined;

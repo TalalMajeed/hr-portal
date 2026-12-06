@@ -6,7 +6,7 @@ import { consensus } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
 import { chairFor, expectedEvaluations, roundsWithEvents, scoreSheet } from "@/lib/evaluations";
-import { weightedTotal } from "@/lib/scoring";
+import { SCORE_MAX, weightedTotal } from "@/lib/scoring";
 import { isPast } from "@/lib/scheduling";
 import { ROUND_LABELS, STAFF_ROLES } from "@/lib/constants";
 import { formatDateTime, round1 } from "@/lib/format";
@@ -146,7 +146,7 @@ export default async function EvaluationsPage({ params }: PageProps<"/admin/posi
                                   <li key={it.key} className="flex justify-between gap-2">
                                     <span>{it.label}</span>
                                     <span className="tabular-nums">
-                                      {x.evaluation!.scores[it.key] ?? "-"}/{it.maxScore}
+                                      {x.evaluation!.scores[it.key] ?? "-"}/{SCORE_MAX}
                                     </span>
                                   </li>
                                 ))}

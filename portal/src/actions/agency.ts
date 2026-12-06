@@ -1,5 +1,6 @@
 "use server";
 
+import { cleanPhone, CNIC_RE, formatCnic } from "@/lib/phone";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -18,13 +19,13 @@ export async function uploadAgencyCandidateAction(_: ActionState, fd: FormData):
     const advert = (await db.select().from(adverts).where(eq(adverts.positionId, positionId)))[0];
     if (!advertIsOpen(advert)) return fail("This position is closed to new candidates.");
     const name = str(fd, "name");
-    const phone = str(fd, "phone");
-    const cnic = str(fd, "cnic");
+    const phone = cleanPhone(str(fd, "phone")) ?? "";
+    const cnic = str(fd, "cnic") ? formatCnic(str(fd, "cnic")) : "";
     const email = str(fd, "email");
     const errors: Record<string, string> = {};
     if (name.length < 2) errors.name = "Enter the candidate's full name.";
-    if (!/^\+?[0-9 ()-]{7,20}$/.test(phone)) errors.phone = "Enter a mobile number with country code.";
-    if (cnic && !/^\d{5}-?\d{7}-?\d$/.test(cnic)) errors.cnic = "Enter the CNIC as 12345-1234567-1.";
+    if (!phone) errors.phone = "Enter a mobile number with country code.";
+    if (cnic && !CNIC_RE.test(cnic)) errors.cnic = "Enter all 13 digits of the CNIC.";
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = "Enter a valid email or leave it blank.";
     const cv = fd.get("cv");
     if (!isFile(cv)) errors.cv = "Attach the candidate's CV.";

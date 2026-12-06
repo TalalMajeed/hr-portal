@@ -21,7 +21,7 @@ import { audit } from "@/lib/audit";
 import { isEligible } from "@/lib/eligibility";
 import { getDoc } from "@/lib/positions";
 import { buildSnapshot } from "@/lib/applications";
-import { weightedTotal } from "@/lib/scoring";
+import { SCORE_MAX, weightedTotal } from "@/lib/scoring";
 import { average, formatDateTime, formatDual, formatShortDate, round1, spread } from "@/lib/format";
 import { APPLICATION_STATUS, LIST_STATUS, ROUND_LABELS, STAFF_ROLES, documentKindLabel } from "@/lib/constants";
 import {
@@ -223,7 +223,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                         {reviews.map((r) => (
                           <TD key={r.ra.id} className="whitespace-nowrap text-right tabular-nums">
                             {r.ra.scores[i.key] ?? "-"}
-                            <span className="text-muted">/{i.maxScore}</span>
+                            <span className="text-muted">/{SCORE_MAX}</span>
                           </TD>
                         ))}
                       </TR>

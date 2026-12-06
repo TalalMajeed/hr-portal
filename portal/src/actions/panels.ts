@@ -1,15 +1,17 @@
 "use server";
 
+import { cleanPhone } from "@/lib/phone";
 import { revalidatePath } from "next/cache";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { approvals, conflicts, panelAvailability, panelMembers, panels, panelSlots, positions, users, type PanelRound } from "@/lib/db/schema";
+import { approvals, conflicts, panelAvailability, panelMembers, panelMessages, panels, panelSlots, positions, users, type PanelRound } from "@/lib/db/schema";
 import { assertUser, newToken, type SessionUser } from "@/lib/auth";
 import { canManagePosition } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { appUrl, sendTemplate } from "@/lib/email";
 import { setStage } from "@/lib/positions";
 import { panelLink } from "@/lib/scheduling";
+import { activeMembers, memberPanelLink, roundName, sendAvailabilityPoll, sendMeetingTime, staffPanelLink } from "@/lib/panels";
 import { PANEL_ROUNDS, ROUND_LABELS, STAFF_ROLES } from "@/lib/constants";
 import { pktInputToIso } from "@/lib/format";
 import { bool, done, fail, num, safe, str, type ActionState } from "@/lib/action-state";
@@ -47,7 +49,7 @@ export async function savePanelistAction(_: ActionState, fd: FormData): Promise<
     const values = {
       name,
       email,
-      phone: str(fd, "phone"),
+      phone: cleanPhone(str(fd, "phone")) ?? "",
       designation: str(fd, "designation"),
       organisation: str(fd, "organisation"),
       discipline: str(fd, "discipline"),
@@ -292,12 +294,123 @@ export async function deleteSlotAction(_: ActionState, fd: FormData): Promise<Ac
     const slot = (await db.select().from(panelSlots).where(eq(panelSlots.id, num(fd, "slotId"))))[0];
     if (!slot) return fail("That slot is already gone.");
     const { panel, position } = await panelFor(user, slot.panelId);
+    if (panel.finalSlotId === slot.id) return fail("This is the panel's meeting time. Pick another time first, then remove this slot.");
     await db.delete(panelAvailability).where(eq(panelAvailability.slotId, slot.id));
     await db.delete(panelSlots).where(eq(panelSlots.id, slot.id));
     await audit(user.id, "slot_removed", "panel", panel.id, slot.startsAt);
     refresh(position.id);
     return done("Slot removed.");
   });
+}
+
+/** E4: emails accepted members the offered slots and asks them to mark the ones they can attend. */
+export async function sendPollAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const user = await assertUser(MANAGERS);
+    const { panel, position } = await panelFor(user, num(fd, "panelId"));
+    if (panel.finalSlotId) return fail("The meeting time is already set. Pick another slot to change it.");
+    const now = new Date().toISOString();
+    if (!(await db.select().from(panelSlots).where(eq(panelSlots.panelId, panel.id))).some((x) => x.startsAt > now)) return fail("Add at least one future slot first.");
+    const count = await sendAvailabilityPoll(panel, position);
+    if (!count) return fail("No member has accepted yet. The poll goes to members once they accept.");
+    await audit(user.id, "availability_poll_sent", "panel", panel.id, `${count} members`);
+    refresh(position.id);
+    return done(`Availability poll sent to ${count} member${count === 1 ? "" : "s"}.`);
+  });
+}
+
+/** E4: HR picks the meeting time. Members get a calendar invitation and are asked to confirm. */
+export async function setFinalSlotAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const user = await assertUser(MANAGERS);
+    const slot = (
+      await db
+        .select()
+        .from(panelSlots)
+        .where(eq(panelSlots.id, num(fd, "slotId")))
+    )[0];
+    if (!slot) return fail("That slot no longer exists.");
+    const { panel, position } = await panelFor(user, slot.panelId);
+    if (panel.finalSlotId === slot.id) return fail("This is already the meeting time.");
+    if (new Date(slot.startsAt).getTime() < Date.now()) return fail("That slot is in the past. Add a new one.");
+    const finalSetAt = new Date().toISOString();
+    await db.update(panels).set({ finalSlotId: slot.id, finalSetAt }).where(eq(panels.id, panel.id));
+    for (const { m } of await activeMembers(panel.id)) {
+      await db
+        .update(panelMembers)
+        .set({ timeStatus: "pending", timeRespondedAt: null, timeNote: "", reminders: m.reminders.filter((k) => k !== "confirm") })
+        .where(eq(panelMembers.id, m.id));
+    }
+    const count = await sendMeetingTime({ ...panel, finalSlotId: slot.id, finalSetAt }, position, slot);
+    await audit(user.id, "panel_time_set", "panel", panel.id, slot.startsAt);
+    refresh(position.id);
+    return done(
+      count
+        ? `Meeting time set. ${count} member${count === 1 ? "" : "s"} asked to confirm.`
+        : "Meeting time set. Members are asked to confirm once they accept.",
+    );
+  });
+}
+
+/** E: one thread per panel. Each message is emailed to everyone else on it, with a link to reply. */
+export async function postPanelMessageAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const user = await assertUser([...MANAGERS, "panel"]);
+    const panelId = num(fd, "panelId");
+    if (user.role === "panel") {
+      const m = await myMembership(user, panelId);
+      if (m.inviteStatus !== "accepted") return fail("Accept the invitation first.");
+    }
+    const { panel, position } = user.role === "panel" ? await panelOnly(panelId) : await panelFor(user, panelId);
+    const body = str(fd, "body").replace(/\r\n/g, "\n").trim();
+    if (!body) return fail("Write a message first.", { body: "Required" });
+    if (body.length > 4000) return fail("Keep the message under 4,000 characters.", { body: "Too long" });
+    await db.insert(panelMessages).values({ panelId: panel.id, userId: user.id, body });
+    await notifyThread(panel, position, user, body);
+    await audit(user.id, "panel_message_posted", "panel", panel.id, body.slice(0, 120));
+    refresh(position.id);
+    revalidatePath(`/panel/panels/${panel.id}`);
+    return done("Message sent. Everyone on the panel has it by email too.");
+  });
+}
+
+async function panelOnly(panelId: number) {
+  const panel = (await db.select().from(panels).where(eq(panels.id, panelId)))[0];
+  if (!panel) throw new Error("That panel no longer exists.");
+  const position = (await db.select().from(positions).where(eq(positions.id, panel.positionId)))[0]!;
+  return { panel, position };
+}
+
+/** Emails the message to the accepted members and the HR people on the thread, except the sender. */
+async function notifyThread(panel: typeof panels.$inferSelect, position: typeof positions.$inferSelect, sender: SessionUser, body: string) {
+  const vars = { sender: sender.name, round: roundName(panel), position: position.title, message: body };
+  for (const { u } of (await activeMembers(panel.id)).filter((r) => r.m.inviteStatus === "accepted" && r.u.id !== sender.id)) {
+    await sendTemplate(
+      "panel_message",
+      { email: u.email, userId: u.id },
+      { ...vars, name: u.name, link: memberPanelLink(u, panel.id, "messages") },
+      { positionId: position.id },
+    );
+  }
+  // HR: whoever runs the position, plus any staff who have written on this thread.
+  const posters = (await db.select({ userId: panelMessages.userId }).from(panelMessages).where(eq(panelMessages.panelId, panel.id))).map((p) => p.userId);
+  const staffIds = [...new Set([position.createdBy, position.hiringLeadId, ...posters].filter((id): id is number => !!id && id !== sender.id))];
+  const staff = staffIds.length
+    ? (
+        await db
+          .select()
+          .from(users)
+          .where(and(inArray(users.id, staffIds), eq(users.active, true)))
+      ).filter((u) => STAFF_ROLES.includes(u.role))
+    : [];
+  for (const u of staff) {
+    await sendTemplate(
+      "panel_message",
+      { email: u.email, userId: u.id },
+      { ...vars, name: u.name, link: staffPanelLink(position.id, panel.id, "messages") },
+      { positionId: position.id },
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -343,6 +456,7 @@ export async function saveAvailabilityAction(_: ActionState, fd: FormData): Prom
     const panelId = num(fd, "panelId");
     const m = await myMembership(user, panelId);
     if (m.inviteStatus !== "accepted") return fail("Accept the invitation first.");
+    if ((await db.select().from(panels).where(eq(panels.id, panelId)))[0]?.finalSlotId) return fail("HR has already set the meeting time, so the poll is closed.");
     const slots = (await db.select().from(panelSlots).where(eq(panelSlots.panelId, panelId)));
     const ticked = new Set(fd.getAll("slotIds").map(Number));
     for (const s of slots) {
@@ -379,5 +493,35 @@ export async function declareConflictAction(_: ActionState, fd: FormData): Promi
     refresh(panel.positionId);
     revalidatePath(`/panel/panels/${panelId}`);
     return done(value === "yes" ? "Conflict recorded. You won't see or score this candidate." : "Declaration saved.");
+  });
+}
+
+/** E4: the member confirms the meeting time HR picked, or says they can't make it. */
+export async function respondTimeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const user = await assertUser(["panel"]);
+    const panelId = num(fd, "panelId");
+    const m = await myMembership(user, panelId);
+    if (m.inviteStatus !== "accepted") return fail("Accept the invitation first.");
+    const { panel, position } = await panelOnly(panelId);
+    if (!panel.finalSlotId) return fail("HR hasn't set the meeting time yet.");
+    const response = str(fd, "response");
+    const note = str(fd, "note").slice(0, 500);
+    if (response !== "confirm" && response !== "decline") return fail("Choose whether you can attend.");
+    if (response === "decline" && !note) return fail("Tell HR briefly why, or suggest another time.", { note: "Required" });
+    await db
+      .update(panelMembers)
+      .set({ timeStatus: response === "confirm" ? "confirmed" : "declined", timeRespondedAt: new Date().toISOString(), timeNote: note })
+      .where(eq(panelMembers.id, m.id));
+    await audit(user.id, response === "confirm" ? "panel_time_confirmed" : "panel_time_declined", "panel", panelId, note);
+    // A "can't make it" goes on the panel thread, so HR and the others see it and can agree another time.
+    if (response === "decline") {
+      const body = `I can't make the meeting time. ${note}`;
+      await db.insert(panelMessages).values({ panelId, userId: user.id, body });
+      await notifyThread(panel, position, user, body);
+    }
+    refresh(position.id);
+    revalidatePath(`/panel/panels/${panelId}`);
+    return done(response === "confirm" ? "Thank you. The time is confirmed." : "Thank you. HR has your note and will be in touch.");
   });
 }

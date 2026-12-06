@@ -1,5 +1,6 @@
 "use server";
 
+import { cleanPhone } from "@/lib/phone";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
@@ -70,7 +71,7 @@ export async function verifySecondFactorAction(_: ActionState, fd: FormData): Pr
 const registerSchema = z.object({
   name: z.string().min(2, "Enter your full name."),
   email: z.email("Enter a valid email address."),
-  phone: z.string().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a mobile number with country code, such as +92 300 1234567."),
+  phone: z.string().refine((v) => !!cleanPhone(v), "Enter a mobile number with country code, such as +92 300 1234567.").transform((v) => cleanPhone(v)!),
   password: z.string().min(8, "Use at least 8 characters."),
 });
 

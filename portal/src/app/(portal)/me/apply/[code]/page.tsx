@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireReadyCandidate } from "@/lib/candidate";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -6,7 +7,6 @@ import { and, eq } from "drizzle-orm";
 import { CircleAlert, CircleCheck, ClipboardCheck, FileSignature, FlaskConical, Mail, MessageSquareText, PenLine, Presentation, UserCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications, documents } from "@/lib/db/schema";
-import { requireUser } from "@/lib/auth";
 import { getDoc } from "@/lib/positions";
 import { checkEligibility } from "@/lib/eligibility";
 import { advertIsOpen, getProfile, postByCode, profileDocuments } from "@/lib/candidate";
@@ -47,7 +47,7 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
 }
 
 export default async function ApplyPage({ params }: PageProps<"/me/apply/[code]">) {
-  const user = await requireUser(["candidate"]);
+  const user = await requireReadyCandidate();
   const { code } = await params;
   const post = await postByCode(code);
   if (!post || !post.advert.publishedAt) notFound();

@@ -20,14 +20,17 @@ export async function closeExpiredAdverts() {
   return due.length;
 }
 
-type PositionLike = { title: string; department: string; grade: string; posts: number; type: string; rank: string; discipline: string };
+type PositionLike = { title: string; department: string };
 
-/** B1: the ad in DU format, built from the JD and criteria. HR edits it before publishing. */
+/**
+ * B1: the ad in DU format, built from the JD and criteria. HR edits it before publishing.
+ * The grade and the number of posts stay internal: candidates never see them.
+ */
 export function generateAdvertBody(p: PositionLike, jd: JdContent | null, criteria: CriteriaContent | null, closingAt: string) {
   const parts = [
     `DAANISH UNIVERSITY`,
-    `Invites applications for the following ${p.posts === 1 ? "post" : `${p.posts} posts`}:`,
-    `${p.title}, ${p.department} (${p.grade})`,
+    `Invites applications for the following post:`,
+    `${p.title}, ${p.department}`,
   ];
   if (jd?.summary) parts.push(jd.summary);
   if (jd?.duties.length) parts.push(`Main duties:\n${jd.duties.map((d) => `• ${d}`).join("\n")}`);

@@ -77,7 +77,7 @@ export function DocPreview({ kind, content }: { kind: DocKind; content: unknown 
             <ul className="mt-1 grid gap-0.5">
               {r[round].map((i) => (
                 <li key={i.key}>
-                  {i.label} <span className="text-muted">({i.weight}%, max {i.maxScore}, min {i.minScore})</span>
+                  {i.label} <span className="text-muted">({i.weight}%, scored 0 to 10)</span>
                 </li>
               ))}
             </ul>

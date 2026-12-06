@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { buttonClass, type ButtonSize, type ButtonVariant } from "./button";
-import { IconTile } from "./card";
 import { cn } from "./cn";
 
 const ModalContext = createContext<{ close: () => void } | null>(null);
@@ -60,9 +59,15 @@ export function Modal({ open, onClose, title, description, icon, size = "md", po
         className={cn("sheet-in flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-line bg-white text-left text-base font-normal text-ink sm:rounded-xl", SIZES[size])}
       >
         <div className="flex items-start gap-3 border-b border-hairline px-5 py-4">
-          {icon && <IconTile>{icon}</IconTile>}
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold leading-6 text-ink">{title}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold leading-6 text-ink">
+              {icon && (
+                <span className="flex shrink-0 [&_svg]:size-5" aria-hidden>
+                  {icon}
+                </span>
+              )}
+              <span className="min-w-0">{title}</span>
+            </h2>
             {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
           </div>
           <button type="button" data-close onClick={onClose} aria-label="Close" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-off hover:text-ink">

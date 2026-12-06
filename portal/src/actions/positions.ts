@@ -42,7 +42,7 @@ function positionFields(fd: FormData) {
     budgetLine: str(fd, "budgetLine"),
     justification: str(fd, "justification"),
     discipline: type === "faculty" ? str(fd, "discipline") : "",
-    rank: type === "faculty" ? str(fd, "rank") : "",
+    rank: type === "faculty" ? (str(fd, "rank") === "other" ? str(fd, "rankOther").slice(0, 60) : str(fd, "rank")) : "",
     researchArea: type === "faculty" ? str(fd, "researchArea") : "",
     teachingAreas: type === "faculty" ? str(fd, "teachingAreas") : "",
   } as const;
@@ -54,7 +54,8 @@ function validate(f: ReturnType<typeof positionFields>) {
   if (!f.department) errors.department = "Choose a department or discipline.";
   if (!f.grade) errors.grade = "Enter the grade or pay band.";
   if (!f.justification) errors.justification = "Say why the post is needed.";
-  if (f.type === "faculty" && !f.rank) errors.rank = "Choose the rank.";
+  // The rank radios are required in the form, so an empty rank means Other with no name.
+  if (f.type === "faculty" && !f.rank) errors.rankOther = "Enter the rank name.";
   return errors;
 }
 
@@ -244,12 +245,9 @@ export async function saveRubricAction(_: ActionState, fd: FormData): Promise<Ac
           key: i.key || `${round}_${n + 1}`,
           label: i.label.trim(),
           weight: Math.max(0, Number(i.weight) || 0),
-          maxScore: Math.max(1, Number(i.maxScore) || 10),
-          minScore: Math.max(0, Number(i.minScore) || 0),
         }));
       const total = rubric[round].reduce((s, i) => s + i.weight, 0);
       if (rubric[round].length && total !== 100) return fail(`The weights for ${round.replace("_", " ")} add up to ${total}. They must add up to 100.`);
-      if (rubric[round].some((i) => i.minScore > i.maxScore)) return fail("A minimum score can't be higher than the maximum.");
     }
     await saveDoc(p.id, "rubric", rubric, user.id, str(fd, "note"));
     revalidatePath(`/admin/positions/${p.id}/setup`);

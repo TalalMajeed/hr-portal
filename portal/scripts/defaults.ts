@@ -68,6 +68,30 @@ export const EMAIL_TEMPLATES: { key: string; name: string; subject: string; body
     body: "Dear {{name}},\n\nDaanish University invites you to serve on the {{round}} panel for {{position}}.\n\nThe terms of reference, rubric and candidate files are in the portal. Please accept or decline and mark the slots you can attend:\n\n{{link}}\n\nDU Human Resources",
   },
   {
+    key: "panel_poll",
+    name: "Panel availability poll",
+    subject: "When can you join the {{round}} panel? {{position}}",
+    body: "Dear {{name}},\n\nHR has offered these times for the {{round}} panel for {{position}}, in Pakistan time:\n\n{{slots}}\n\nPlease mark every time you can attend:\n\n{{link}}\n\nDU Human Resources",
+  },
+  {
+    key: "panel_time_set",
+    name: "Panel meeting time",
+    subject: "Panel meeting time: {{position}}",
+    body: "Dear {{name}},\n\nThe {{round}} panel for {{position}} will meet at this time:\n\nDate and time: {{when}}\nLength: {{duration}}\n\nThe calendar invitation is attached. Please confirm that you can attend, or tell HR if you can't:\n\n{{link}}\n\nDU Human Resources",
+  },
+  {
+    key: "panel_reminder",
+    name: "Panel reminder",
+    subject: "Reminder: {{task}} for {{position}}",
+    body: "Dear {{name}},\n\nA reminder about the {{round}} panel for {{position}}: please {{task}}.\n\n{{link}}\n\nDU Human Resources",
+  },
+  {
+    key: "panel_message",
+    name: "Panel message",
+    subject: "{{sender}} wrote to the {{round}} panel: {{position}}",
+    body: "Dear {{name}},\n\n{{sender}} wrote to the {{round}} panel for {{position}}:\n\n{{message}}\n\nReply in the portal, so everyone on the panel sees it:\n\n{{link}}\n\nDU Human Resources",
+  },
+  {
     key: "reviewer_invite",
     name: "Shortlisting review request",
     subject: "Applications to review: {{position}}",

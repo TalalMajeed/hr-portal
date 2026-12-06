@@ -10,7 +10,8 @@ import { DialogButton, ModalBody } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
-import { Field, FormGrid, Input } from "@/components/ui/field";
+import { Field, FormGrid, Input, Textarea } from "@/components/ui/field";
+import { FACULTY_RANKS } from "@/lib/constants";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonAnchor } from "@/components/ui/button";
 
@@ -22,7 +23,7 @@ export default async function SettingsPage() {
   const zoom = !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
   return (
     <>
-      <PageHeader title="Settings" description="Upload limits, the sender address and what the portal is connected to." />
+      <PageHeader title="Settings" description="Upload limits, the sender address, faculty ranks and what the portal is connected to." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Uploads, email and data" description="Applies to every position." icon={<SlidersHorizontal />} />
@@ -38,6 +39,15 @@ export default async function SettingsPage() {
               </FormGrid>
               <Field label="Send emails from" htmlFor="from_address" hint="Candidates see this as the sender">
                 <Input placeholder="careers@du.edu.pk" id="from_address" name="from_address" type="email" defaultValue={s.from_address ?? "careers@du.edu.pk"} />
+              </Field>
+              <Field label="Faculty ranks" htmlFor="faculty_ranks" hint="One rank per line. HR picks from these when creating a faculty position, or types another under Other.">
+                <Textarea
+                  id="faculty_ranks"
+                  name="faculty_ranks"
+                  rows={6}
+                  placeholder={"For example:\nLecturer\nAssistant Professor"}
+                  defaultValue={s.faculty_ranks ?? FACULTY_RANKS.join("\n")}
+                />
               </Field>
               <div>
                 <SubmitButton>Save settings</SubmitButton>

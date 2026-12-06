@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneInput } from "@/components/ui/formatted-input";
 import { useRef } from "react";
 import { KeyRound, Phone, UserRound } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
@@ -49,17 +50,7 @@ export function RegisterForm({ action, timezones, next = "" }: Props) {
       content: (
         <>
           <Field label="Mobile number" htmlFor="phone" hint="With country code" required>
-            <Input
-              placeholder="+92 300 1234567"
-              id="phone"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              required
-              pattern="\+?[0-9 ()\-]{7,20}"
-              title="A mobile number with country code, such as +92 300 1234567"
-            />
+            <PhoneInput placeholder="+92 300 1234567" id="phone" name="phone" required />
           </Field>
           <FormGrid>
             <Field label="Country of residence" htmlFor="country">

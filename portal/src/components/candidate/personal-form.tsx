@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { CnicInput, PhoneInput } from "@/components/ui/formatted-input";
+import { useRef, useState } from "react";
 import type { ActionState } from "@/lib/action-state";
 import { Field, FormGrid, Input, Select, Textarea } from "@/components/ui/field";
-import { Notice } from "@/components/ui/notice";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SaveStatus, useAutosave } from "@/components/ui/autosave";
 
 type Option = { value: string; label: string };
 
@@ -37,35 +37,47 @@ export function PersonalForm({
   provinces: string[];
   timezones: Option[];
 }) {
-  const [state, formAction] = useActionState(action, null);
-  const err = state?.fieldErrors ?? {};
-  const msgRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (state) msgRef.current?.focus();
-  }, [state]);
+  const form = useRef<HTMLFormElement>(null);
+  // Errors show only for fields the person has left, not while they are still typing.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const { state, schedule, flush } = useAutosave(() => (form.current ? action(null, new FormData(form.current)) : null));
+  const all = state.fieldErrors ?? {};
+  const err = Object.fromEntries(Object.entries(all).filter(([k]) => touched.has(k)));
+  // A problem only in a field still being typed in isn't worth a red line yet.
+  const quiet = state.status === "error" && Object.keys(all).length > 0 && Object.keys(err).length === 0;
   return (
-    <form action={formAction} className="grid gap-5">
-      <div ref={msgRef} tabIndex={-1} className="outline-none empty:hidden">
-        {state?.error && <Notice tone="error">{state.error}</Notice>}
-        {state?.ok && <Notice tone="success">{state.message}</Notice>}
-      </div>
+    <form
+      ref={form}
+      className="grid gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void flush();
+      }}
+      onChange={schedule}
+      onBlur={(e) => {
+        const name = (e.target as EventTarget & { name?: string }).name;
+        if (name) setTouched((t) => (t.has(name) ? t : new Set(t).add(name)));
+        void flush();
+      }}
+    >
+      <SaveStatus state={quiet ? { status: "idle" } : state} />
       <FormGrid>
         <Field label="Full name" htmlFor="name" error={err.name} required>
-          <Input placeholder="For example: Ayesha Khan" id="name" name="name" autoComplete="name" defaultValue={values.name} required aria-invalid={!!err.name} />
+          <Input placeholder="For example: Ayesha Khan" id="name" name="name" autoComplete="name" defaultValue={values.name} aria-invalid={!!err.name} />
         </Field>
         <Field label="Email" htmlFor="email" hint="Your sign-in email. Contact HR to change it.">
           <Input placeholder="name@example.com" id="email" value={values.email} disabled readOnly />
         </Field>
         <Field label="Mobile number" htmlFor="phone" error={err.phone} required>
-          <Input placeholder="+92 300 1234567" id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={values.phone} required aria-invalid={!!err.phone} />
+          <PhoneInput placeholder="+92 300 1234567" id="phone" name="phone" defaultValue={values.phone} aria-invalid={!!err.phone} />
         </Field>
-        <Field label="CNIC" htmlFor="cnic" hint="12345-1234567-1" error={err.cnic}>
-          <Input placeholder="12345-1234567-1" id="cnic" name="cnic" inputMode="numeric" defaultValue={values.cnic} aria-invalid={!!err.cnic} />
+        <Field label="CNIC" htmlFor="cnic" hint="13 digits; the dashes go in by themselves" error={err.cnic} required>
+          <CnicInput placeholder="12345-1234567-1" id="cnic" name="cnic" defaultValue={values.cnic} aria-invalid={!!err.cnic} />
         </Field>
-        <Field label="Date of birth" htmlFor="dateOfBirth" error={err.dateOfBirth}>
+        <Field label="Date of birth" htmlFor="dateOfBirth" error={err.dateOfBirth} required>
           <Input id="dateOfBirth" name="dateOfBirth" type="date" autoComplete="bday" defaultValue={values.dateOfBirth} aria-invalid={!!err.dateOfBirth} />
         </Field>
-        <Field label="Gender" htmlFor="gender">
+        <Field label="Gender" htmlFor="gender" required>
           <Select id="gender" name="gender" defaultValue={values.gender}>
             <option value="">Choose…</option>
             {genders.map((g) => (
@@ -75,10 +87,10 @@ export function PersonalForm({
             ))}
           </Select>
         </Field>
-        <Field label="Domicile (district)" htmlFor="domicile">
+        <Field label="Domicile (district)" htmlFor="domicile" required>
           <Input placeholder="For example: Rawalpindi" id="domicile" name="domicile" defaultValue={values.domicile} />
         </Field>
-        <Field label="Province" htmlFor="province">
+        <Field label="Province" htmlFor="province" required>
           <Select id="province" name="province" defaultValue={values.province}>
             <option value="">Choose…</option>
             {provinces.map((p) => (
@@ -88,10 +100,10 @@ export function PersonalForm({
             ))}
           </Select>
         </Field>
-        <Field label="Address" htmlFor="address" className="sm:col-span-2">
+        <Field label="Address" htmlFor="address" className="sm:col-span-2" required>
           <Input placeholder="House, street and area" id="address" name="address" autoComplete="street-address" defaultValue={values.address} />
         </Field>
-        <Field label="City" htmlFor="city">
+        <Field label="City" htmlFor="city" required>
           <Input placeholder="For example: Islamabad" id="city" name="city" autoComplete="address-level2" defaultValue={values.city} />
         </Field>
         <Field label="Country of residence" htmlFor="country">
@@ -110,9 +122,6 @@ export function PersonalForm({
           <Textarea placeholder="For example: Number theory, cryptography" id="researchInterests" name="researchInterests" rows={2} defaultValue={values.researchInterests} />
         </Field>
       </FormGrid>
-      <div>
-        <SubmitButton>Save personal details</SubmitButton>
-      </div>
     </form>
   );
 }

@@ -64,12 +64,15 @@ export type CriteriaContent = { items: Criterion[] };
 
 export type RoundKind = "shortlisting" | "interview" | "talk" | "second_round";
 
-export type RubricItem = { key: string; label: string; weight: number; maxScore: number; minScore: number };
+/** Every criterion is scored on the same fixed scale, 0 to SCORE_MAX (src/lib/scoring.ts). */
+export type RubricItem = { key: string; label: string; weight: number };
 
 export type RubricContent = Record<RoundKind, RubricItem[]>;
 
-export type Education = { institution: string; degree: string; level: string; field: string; year: string; grade: string };
-export type Experience = { employer: string; designation: string; from: string; to: string; current?: boolean; duties: string };
+/** docId: the degree certificate uploaded with this qualification. */
+export type Education = { institution: string; degree: string; level: string; field: string; year: string; grade: string; docId?: number };
+/** docId: the experience letter uploaded with this job. */
+export type Experience = { employer: string; designation: string; from: string; to: string; current?: boolean; duties: string; docId?: number };
 export type Publication = {
   title: string;
   journal: string;
@@ -456,8 +459,15 @@ export const panels = pgTable("panels", {
   round: text("round").$type<PanelRound>().notNull(),
   name: text("name").notNull().default(""),
   status: text("status").$type<"draft" | "pending_approval" | "approved">().notNull().default("draft"),
+  /** E4: when HR asked the members for their availability. */
+  pollSentAt: text("poll_sent_at"),
+  /** E4: the slot HR picked as the panel's meeting time, and when. */
+  finalSlotId: integer("final_slot_id"),
+  finalSetAt: text("final_set_at"),
   createdAt: createdAt(),
 });
+
+export type PanelTimeStatus = "pending" | "confirmed" | "declined";
 
 export const panelMembers = pgTable(
   "panel_members",
@@ -472,9 +482,28 @@ export const panelMembers = pgTable(
     declineReason: text("decline_reason").notNull().default(""),
     replacedById: integer("replaced_by_id"),
     replaceReason: text("replace_reason").notNull().default(""),
+    /** E4: the member's answer to the final meeting time HR picked. */
+    timeStatus: text("time_status").$type<PanelTimeStatus>().notNull().default("pending"),
+    timeRespondedAt: text("time_responded_at"),
+    timeNote: text("time_note").notNull().default(""),
+    /** Reminder keys already sent to this member, such as "poll" or "confirm", so each goes once. */
+    reminders: jsonb("reminders").$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("panel_members_unique_idx").on(t.panelId, t.userId)],
+);
+
+/** E: one message thread per panel, between HR and the members. Each message is also emailed. */
+export const panelMessages = pgTable(
+  "panel_messages",
+  {
+    id: id(),
+    panelId: integer("panel_id").notNull().references(() => panels.id),
+    userId: integer("user_id").notNull().references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("panel_messages_panel_idx").on(t.panelId)],
 );
 
 /** E4: candidate slots offered to the panel for the availability poll. Times are UTC ISO. */

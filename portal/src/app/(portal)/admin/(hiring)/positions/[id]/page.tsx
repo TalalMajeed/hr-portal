@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { applications, positionEvents, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
-import { DEPARTMENTS, FACULTY_RANKS, GRADES, STAFF_ROLES, stageName } from "@/lib/constants";
+import { facultyRanks } from "@/lib/positions";
+import { DEPARTMENTS, GRADES, STAFF_ROLES, stageName } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { approvalStepAction, setPositionStatusAction, updatePositionAction } from "@/actions/positions";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -84,7 +85,7 @@ export default async function PositionOverview({ params }: PageProps<"/admin/pos
                 <PositionWizardButton
                   action={updatePositionAction}
                   values={p}
-                  data={{ departments: [...DEPARTMENTS], grades: GRADES, ranks: FACULTY_RANKS, leads, showLead: user.role !== "hiring_lead" }}
+                  data={{ departments: [...DEPARTMENTS], grades: GRADES, ranks: await facultyRanks(), leads, showLead: user.role !== "hiring_lead" }}
                   variant="secondary"
                   size="sm"
                   label={

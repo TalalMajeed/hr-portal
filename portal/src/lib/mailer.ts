@@ -9,11 +9,22 @@ import { createTransport, type Transporter } from "nodemailer";
  * The password is read from the environment at send time and never logged, returned or
  * stored. Set it on Vercel as a sensitive variable, so it cannot be read back.
  */
-export type MailProvider = "smtp" | "resend";
+export type MailProvider = "mailpit" | "smtp" | "resend";
 
 const env = (key: string) => process.env[key]?.trim() ?? "";
 
+/**
+ * Local demonstrations: with MAILPIT_INBOX set, every email goes to the Mailpit server on this
+ * machine (SMTP on localhost:1025, inbox at http://localhost:8025) and lands in that one mailbox,
+ * whoever it was addressed to. The original recipient stays visible as the name on the To line.
+ * Never active on Vercel Production.
+ */
+export function mailpitInbox() {
+  return process.env.VERCEL_ENV === "production" ? "" : env("MAILPIT_INBOX").toLowerCase();
+}
+
 export function mailProvider(): MailProvider | null {
+  if (mailpitInbox()) return "mailpit";
   if (env("SMTP_HOST") && env("SMTP_USER") && process.env.SMTP_PASS) return "smtp";
   if (env("RESEND_API_KEY")) return "resend";
   return null;
@@ -42,6 +53,21 @@ export function isUndeliverable(address: string) {
 
 let transporter: Transporter | null = null;
 let transporterKey = "";
+
+let mailpitTransporter: Transporter | null = null;
+
+function mailpit() {
+  mailpitTransporter ??= createTransport({
+    host: env("MAILPIT_HOST") || "127.0.0.1",
+    port: Number(env("MAILPIT_PORT")) || 1025,
+    secure: false,
+    ignoreTLS: true,
+    connectionTimeout: 5_000,
+    logger: false,
+    debug: false,
+  });
+  return mailpitTransporter;
+}
 
 function smtp() {
   const port = Number(env("SMTP_PORT")) || 465;
@@ -76,20 +102,37 @@ function clean(message: string) {
 
 export type DeliveryResult = { ok: true; skipped?: boolean } | { ok: false; error: string };
 
-/** Sends one plain-text email. Never throws: the result says whether it went. */
-export async function deliverMail(to: string, subject: string, text: string): Promise<DeliveryResult> {
+/** A calendar invitation sent with the email, so mail apps offer to add it to the calendar. */
+export type CalendarAttachment = { filename: string; content: string; method: "REQUEST" | "CANCEL" };
+
+/** Sends one email, as plain text plus an HTML version when given. Never throws: the result says whether it went. */
+export async function deliverMail(
+  to: string,
+  subject: string,
+  text: string,
+  { html, calendar }: { html?: string; calendar?: CalendarAttachment } = {},
+): Promise<DeliveryResult> {
   const provider = mailProvider();
-  if (!provider || isUndeliverable(to)) return { ok: true, skipped: true };
+  if (!provider) return { ok: true, skipped: true };
+  // Mailpit catches everything, test addresses included.
+  if (provider !== "mailpit" && isUndeliverable(to)) return { ok: true, skipped: true };
+  const from = { name: FROM_NAME(), address: fromAddress() };
+  const icalEvent = calendar ? { filename: calendar.filename, method: calendar.method, content: calendar.content } : undefined;
   try {
+    if (provider === "mailpit") {
+      await mailpit().sendMail({ from, to: { name: to, address: mailpitInbox() }, subject, text, html, icalEvent, headers: { "X-Original-To": to } });
+      return { ok: true };
+    }
     if (provider === "smtp") {
-      const info = await smtp().sendMail({ from: { name: FROM_NAME(), address: fromAddress() }, to, subject, text });
+      const info = await smtp().sendMail({ from, to, subject, text, html, icalEvent });
       if (info.rejected?.length) return { ok: false, error: `The mail server refused ${to}.` };
       return { ok: true };
     }
+    const attachments = calendar ? [{ filename: calendar.filename, content: Buffer.from(calendar.content).toString("base64") }] : undefined;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: `${FROM_NAME()} <${fromAddress()}>`, to: [to], subject, text }),
+      body: JSON.stringify({ from: `${FROM_NAME()} <${fromAddress()}>`, to: [to], subject, text, html, attachments }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return { ok: false, error: clean(`${res.status} ${(await res.text()).slice(0, 200)}`) };
@@ -101,6 +144,14 @@ export async function deliverMail(to: string, subject: string, text: string): Pr
 
 /** Signs in to the mail server without sending anything, to check the settings. */
 export async function verifyMail(): Promise<DeliveryResult> {
+  if (mailProvider() === "mailpit") {
+    try {
+      await mailpit().verify();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Mailpit isn't running. Start it with: mailpit" };
+    }
+  }
   if (mailProvider() !== "smtp") return { ok: false, error: "The portal is not set up to send through a mail server." };
   try {
     await smtp().verify();
@@ -113,6 +164,7 @@ export async function verifyMail(): Promise<DeliveryResult> {
 /** A line for the Settings page: how mail goes out, without any secret. */
 export function mailDescription() {
   const provider = mailProvider();
+  if (provider === "mailpit") return `Local demonstration: every email goes to ${mailpitInbox()} in Mailpit (http://localhost:8025), whoever it is addressed to.`;
   if (provider === "smtp") return `Sent through ${env("SMTP_HOST")} from ${fromAddress()}, with a copy kept in the record.`;
   if (provider === "resend") return `Sent through Resend from ${fromAddress()}, with a copy kept in the record.`;
   return "Not connected. Emails are kept in the portal record but not sent. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM to send them.";

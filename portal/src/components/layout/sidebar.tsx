@@ -7,12 +7,13 @@ import { useState } from "react";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { SIDEBAR_COOKIE, type NavSection } from "./nav-items";
 import { NavIcon } from "./icons";
+import { Avatar } from "./avatar";
 import { cn } from "@/components/ui/cn";
 
 type Props = {
   sections: NavSection[];
   homeHref: string;
-  user: { name: string; roleLabel: string; initials: string };
+  user: { name: string; roleLabel: string; initials: string; photoUrl?: string };
   initialCollapsed: boolean;
   signOut: () => Promise<void>;
 };
@@ -86,9 +87,7 @@ export function Sidebar({ sections, homeHref, user, initialCollapsed, signOut }:
       <div className={cn("border-t border-hairline py-3", collapsed ? "flex flex-col items-center gap-2 px-2" : "px-3")}>
         <div className={cn("flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2")}>
           <Link href="/account" className="flex min-w-0 items-center gap-2.5 rounded-lg no-underline" title={collapsed ? `${user.name}, ${user.roleLabel}` : undefined}>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-sm font-semibold text-teal-dark" aria-hidden>
-              {user.initials}
-            </span>
+            <Avatar initials={user.initials} photoUrl={user.photoUrl} />
             {!collapsed && (
               <span className="min-w-0">
                 <span className="block truncate text-base font-medium text-ink">{user.name}</span>

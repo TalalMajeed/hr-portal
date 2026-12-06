@@ -21,7 +21,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/advert/[id]/
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#ffffff", fontFamily: "sans-serif" }}>
+      <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#ffffff", fontFamily: "sans-serif" }}>
+        {/* The faded DU logo behind the text, as on every printed DU document. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logoSrc} width={900} height={312} alt="" style={{ position: "absolute", left: 150, top: 560, opacity: 0.07 }} />
         <div style={{ display: "flex", padding: "56px 72px 36px", borderBottom: "6px solid #008080" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logoSrc} width={330} height={115} alt="" />
@@ -29,7 +32,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/advert/[id]/
         <div style={{ display: "flex", flexDirection: "column", flex: 1, padding: "56px 72px", gap: 24 }}>
           <div style={{ fontSize: 34, color: "#008080", fontWeight: 700 }}>We are hiring</div>
           <div style={{ fontSize: 76, color: "#1f2933", fontWeight: 700, lineHeight: 1.1 }}>{p.title}</div>
-          <div style={{ fontSize: 38, color: "#4b5563" }}>{`${p.department} · ${p.grade} · ${p.posts} ${p.posts === 1 ? "post" : "posts"}`}</div>
+          <div style={{ fontSize: 38, color: "#4b5563" }}>{p.department}</div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#005c5c", color: "#ffffff", padding: "40px 72px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

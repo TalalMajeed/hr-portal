@@ -1,5 +1,6 @@
 "use client";
 
+import { CnicInput, PhoneInput } from "@/components/ui/formatted-input";
 import { useState } from "react";
 import { FileUp, GraduationCap, UserPlus, UserRound } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
@@ -34,10 +35,10 @@ export function AgencyCandidateButton({
             <Input placeholder="For example: Ayesha Khan" id="ag-name" name="name" required minLength={2} />
           </Field>
           <Field label="Mobile number" htmlFor="ag-phone" required>
-            <Input placeholder="+92 300 1234567" id="ag-phone" name="phone" type="tel" inputMode="tel" required />
+            <PhoneInput placeholder="+92 300 1234567" id="ag-phone" name="phone" required />
           </Field>
           <Field label="CNIC" htmlFor="ag-cnic" hint="Used to spot duplicates with direct applications">
-            <Input placeholder="12345-1234567-1" id="ag-cnic" name="cnic" inputMode="numeric" />
+            <CnicInput placeholder="12345-1234567-1" id="ag-cnic" name="cnic" />
           </Field>
           <Field label="Email" htmlFor="ag-email" hint="Optional. Without it the candidate gets no emails.">
             <Input placeholder="name@example.com" id="ag-email" name="email" type="email" />

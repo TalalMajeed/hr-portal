@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneInput } from "@/components/ui/formatted-input";
 import { useState } from "react";
 import { Building2, IdCard, KeyRound, Link2, ShieldCheck, UserPlus } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
@@ -54,7 +55,7 @@ export function AddUserButton({ action, roles, departments }: { action: (prev: A
               <Input id="au-email" name="email" type="email" placeholder="name@example.com" required />
             </Field>
             <Field label="Phone" htmlFor="au-phone">
-              <Input id="au-phone" name="phone" type="tel" placeholder="+92 300 1234567" />
+              <PhoneInput id="au-phone" name="phone" placeholder="+92 300 1234567" />
             </Field>
           </FormGrid>
         </>

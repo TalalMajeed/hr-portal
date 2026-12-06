@@ -19,16 +19,30 @@ export function IconTile({ children, tone = "teal" }: { children: ReactNode; ton
   return <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4", tones[tone])}>{children}</span>;
 }
 
+/**
+ * A card or table heading: the icon sits in the title line, in the title's colour, and the
+ * description starts at the same left edge as the icon underneath.
+ */
+export function HeaderText({ title, description, icon }: { title: ReactNode; description?: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold leading-6 text-ink">
+        {icon && (
+          <span className="flex shrink-0 text-ink [&_svg]:size-4.5" aria-hidden>
+            {icon}
+          </span>
+        )}
+        <span className="min-w-0">{title}</span>
+      </h2>
+      {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+    </div>
+  );
+}
+
 export function CardHeader({ title, description, actions, icon }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon && <IconTile>{icon}</IconTile>}
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold leading-6 text-ink">{title}</h2>
-          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
-        </div>
-      </div>
+      <HeaderText title={title} description={description} icon={icon} />
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );

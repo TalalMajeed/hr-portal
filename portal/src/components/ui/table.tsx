@@ -1,6 +1,6 @@
 import type { ReactNode, ComponentProps } from "react";
 import { cn } from "./cn";
-import { IconTile } from "./card";
+import { HeaderText } from "./card";
 
 /** Scrolls sideways on narrow screens instead of squashing columns. */
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
@@ -39,13 +39,7 @@ export function TableCard({
     <section className={cn("overflow-hidden rounded-xl border border-line bg-white", className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-          <div className="flex min-w-0 items-start gap-3">
-            {icon && <IconTile>{icon}</IconTile>}
-            <div className="min-w-0">
-              {title && <h2 className="text-[15px] font-semibold leading-6 text-ink">{title}</h2>}
-              {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
-            </div>
-          </div>
+          <HeaderText title={title} description={description} icon={icon} />
           {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}

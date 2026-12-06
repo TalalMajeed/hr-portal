@@ -3,9 +3,12 @@
 import type { Education, Experience, Publication, Reference } from "@/lib/db/schema";
 import { DEGREE_LEVELS } from "@/lib/constants";
 import type { ActionState } from "@/lib/action-state";
+import type { ProfileUploadResult } from "@/actions/candidate";
 import { RowEditor, type RowField } from "./row-editor";
 
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
+/** What the qualification and job editors need to upload each entry's document. */
+type Files = { upload: (fd: FormData) => Promise<ProfileUploadResult>; docs: { id: number; filename: string }[]; limitMb: number };
 
 const educationFields: RowField[] = [
   { key: "degree", label: "Degree title", placeholder: "MS Computer Science", required: true },
@@ -74,7 +77,7 @@ const referenceFields: RowField[] = [
   { key: "phone", label: "Phone" },
 ];
 
-export function EducationEditor({ rows, action }: { rows: Education[]; action: Action }) {
+export function EducationEditor({ rows, action, files }: { rows: Education[]; action: Action; files: Files }) {
   return (
     <RowEditor
       section="education"
@@ -85,11 +88,12 @@ export function EducationEditor({ rows, action }: { rows: Education[]; action: A
       addLabel="Add a qualification"
       emptyText="Add your degrees, starting with the highest."
       action={action}
+      file={{ ...files, kind: "degree", title: "Degree certificate", formats: "PDF, JPG or PNG", label: (v) => `Degree certificate: ${String(v.degree || "qualification")}` }}
     />
   );
 }
 
-export function ExperienceEditor({ rows, action }: { rows: Experience[]; action: Action }) {
+export function ExperienceEditor({ rows, action, files }: { rows: Experience[]; action: Action; files: Files }) {
   return (
     <RowEditor
       section="experience"
@@ -98,8 +102,15 @@ export function ExperienceEditor({ rows, action }: { rows: Experience[]; action:
       blank={{ designation: "", employer: "", from: "", to: "", current: false, duties: "" }}
       itemLabel="Job"
       addLabel="Add a job"
-      emptyText="Add your work experience, most recent first."
+      emptyText="Add your work experience, most recent first. Leave this empty if you haven't worked yet."
       action={action}
+      file={{
+        ...files,
+        kind: "experience_letter",
+        title: "Experience letter",
+        formats: "PDF, JPG or PNG",
+        label: (v) => `Experience letter: ${[v.designation, v.employer].filter(Boolean).join(", ") || "job"}`,
+      }}
     />
   );
 }

@@ -71,6 +71,8 @@ Nothing is smaller than 13 px. Never use arbitrary pixel sizes except the two ab
 
 Inputs and selects are 36 px tall on desktop (40 px on phones), radius 4 px, `line` border, no shadow. Every text input and textarea has a placeholder showing an example value ("For example: Mathematics", "+92 300 1234567") or a short instruction; date pickers are the only exception, because browsers don't show placeholders there. Focus: the border turns teal and thickens to 2 px on the inside. No outer ring or halo around fields. Labels 13 px medium above the field, hints 13 px muted below, errors 13 px medium in danger red. Checkboxes and radios are 16 px in teal.
 
+Phone numbers and CNICs format themselves as people type (`PhoneInput`, `CnicInput`): a phone becomes "+92 300 1234567", with the country read from the code (or from the browser's time zone for a local number starting 0) and its two-letter code shown muted at the right of the field; a CNIC gets its dashes, "12345-1234567-1". Forms that save as people type say nothing while they save; only a failed save shows a line, in danger red.
+
 ## Focus
 
 Buttons, links and other controls: `outline: 2px solid` teal, `outline-offset: 2px` on `:focus-visible` (keyboard focus only). Text fields, selects and textareas don't get the outline; they show focus with the teal border described under Forms. Never remove focus styles altogether.
@@ -82,13 +84,12 @@ Buttons, links and other controls: `outline: 2px solid` teal, `outline-offset: 2
 - Title bar (56 px, translucent white, on every signed-in page): search on the left, opening a popup that finds pages and, for staff, positions and candidates (also with Cmd+K or Ctrl+K); notifications bell on the right with the unread count and the latest messages.
 - Home pages open with a "To do" list for that role: each row has an icon, what to do, and the action right there (approve, send reminders, accept, confirm, upload), so the common jobs take one click.
 - The staff dashboard is stat boxes, then three tabs (`DashTabs`, `/admin?tab=`): To do (with "Done recently" from the person's own audit entries beside it), Calendar (`MonthCalendar`: a month grid in PKT with sessions in teal, reschedule requests in amber and advert closing dates in sand, plus the next 7 days) and Positions (where each position is). Each stat box links to its tab.
-- Every box has an icon: `Stat` and `CardHeader` take an `icon` (a 16 px Lucide icon in a tinted 32 px tile, `IconTile`).
+- Every box has an icon. Card, table and popup headings (`CardHeader`, `TableCard`, `Modal`, all through `HeaderText`) put an 18 px Lucide icon in the title line, in the title's ink colour with no tile behind it, and the description starts below at the icon's left edge. `Notice` with a title does the same. Stat boxes keep the small tinted tile (`IconTile`).
 - Content sits on the `off` background, max width 1152 px, 32 px side padding (16 px on phones), 24 to 32 px from the top.
 - Page anatomy: breadcrumbs, then the 20 px title with one line of description, actions on the right. Section tabs are underlined text tabs with counts.
-- Public pages: 56 px translucent white header; the home hero is the campus photo (`public/campus.jpg`) under an even dark neutral overlay with the heading, text and buttons centred; teal footer. The home page is also the list of open positions: a search card (search, department, category, closing), the position cards nine to a page, and `Pagination`. `/careers` redirects there.
+- Public pages: 56 px translucent white header; the home hero is the campus photo (`public/campus.jpg`) under an even dark neutral overlay with the heading, text and buttons centred; teal footer. The home page is also the list of open positions: a search card (search, department, category, closing), then "Results 1 to 25 of N" with `Pagination`, then `OpeningsTable`: one row per opening (title, department, category, posted, closes) with sortable column headings, a light `off` fill on alternate rows, and the whole row opening the post. On phones the department and category move under the title. `/careers` redirects there.
 - Sign-in, registration and password pages (`app/(auth)`) have no site header or footer: the campus photo with the logo and three points fills the left side from 1024 px up, and the form sits on white on the right. Links under the form are teal and centred.
 - A position's public page puts the title across the top, then two columns that start level: the description cards on the left and an "At a glance" card with the apply button on the right.
-- Open positions are art cards (`PositionCard`): a generated header in DU colours with a pattern and a department icon that stay the same for the same post, then the type badge, title, department and closing date.
 - Tables: 13 px muted header on `off`, 14 px rows separated by hairlines, numbers right-aligned. A table is never placed inside a card: use `TableCard`, where the title strip and the rows share one border. Keep tables to what fits at 1280 px by merging related columns into one cell (name over number, list badge beside status); on phones they scroll sideways inside their own box.
 - Reports lead with stat boxes and charts (`components/charts`: plain CSS bars with value labels, funnel, split bars; chart teal `#008f8f` with sand `#d4a24c` as the second series), then the full figures as a `TableCard` with the export buttons.
 - Long lists are grouped rather than flat: the email record groups by day, type or recipient in collapsible blocks. Things people pick from (templates) are card grids.
@@ -96,7 +97,7 @@ Buttons, links and other controls: `outline: 2px solid` teal, `outline-offset: 2
 
 ## Popups and step-by-step forms
 
-- Creating or editing something opens a popup (`Modal`, or `DialogButton` for a button that opens one); no create forms sit inline beside a list. Popups have an icon tile, a title, a close button, a dimmed backdrop, and close with Esc or a click outside. On phones they are sheets from the bottom.
+- Creating or editing something opens a popup (`Modal`, or `DialogButton` for a button that opens one); no create forms sit inline beside a list. Popups have an icon in the title line, a title, a close button, a dimmed backdrop, and close with Esc or a click outside. On phones they are sheets from the bottom.
 - Any form longer than about six fields is a `Wizard`: one small step at a time, a thin segmented progress line at the top (no step counter, no icon strip, no tagline under the popup title), each step validated before moving on, a review of everything entered, then one button to finish. It works in a popup or on a page (the application form and sign-up). If the server rejects the submit, the wizard jumps to the step with the problem and keeps what was typed.
 - Either/or choices in a wizard are `ChoiceCards`: radio inputs drawn as cards with an icon, a title and a one-line description.
 - A long page of separately saved parts (ToRs, JD, criteria and rubric; the candidate profile) is `StepSections`: a step list on the left with ticks for finished parts, one part on screen at a time.
@@ -110,3 +111,8 @@ Buttons, links and other controls: `outline: 2px solid` teal, `outline-offset: 2
 ## Tokens in code
 
 Everything above is defined once in `portal/src/app/globals.css`: colours under `:root` and `@theme inline`, and the type scale and radii under `@theme`. Tailwind classes (`text-base`, `bg-tint`, `border-line`, `rounded-xl`) read from there, so change a token in that file rather than overriding it in a component.
+
+## Emails and printed documents
+
+- Emails are HTML in the portal's look (`src/lib/email-html.ts`): the DU logo on the `off` page, a white card with a `line` border and a 3 px teal top edge, the subject as the heading, links on their own line as teal buttons labelled by where they go ("Verify my email", "Mark my availability", "Read and reply"), "Label: value" lines as a small table, and a muted footer with careers.du.edu.pk. Tables and inline styles only, because that is what mail apps render. The plain text goes with it.
+- Every printed document (the letterhead pages: adverts, the Selection Board pack, reports) and the advert image carry the DU logo as a faded watermark in the middle of the page, at about 7 percent opacity behind the text. On paper it repeats on every page.

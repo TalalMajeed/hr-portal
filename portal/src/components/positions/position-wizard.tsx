@@ -11,6 +11,7 @@ import {
   Crown,
   GraduationCap,
   Landmark,
+  PencilLine,
   Plus,
   School,
   Sparkles,
@@ -51,6 +52,9 @@ export type PositionWizardData = {
   showLead: boolean;
 };
 
+/** The value of the Other choice; the rank itself comes from the rankOther field. */
+const OTHER_RANK = "other";
+
 const RANK_ICONS: Record<string, ReactNode> = {
   Lecturer: <BookOpen />,
   "Assistant Professor": <School />,
@@ -64,6 +68,7 @@ export function PositionWizard({ action, values = {}, data }: { action: (prev: A
   const [type, setType] = useState<"faculty" | "administrative">(values.type ?? "faculty");
   const editing = !!values.id;
   const depts = data.departments.filter((d) => d.kind === type);
+  const customRank = !!values.rank && !data.ranks.includes(values.rank);
 
   const steps: WizardStep[] = [
     {
@@ -104,7 +109,7 @@ export function PositionWizard({ action, values = {}, data }: { action: (prev: A
                 ))}
               </datalist>
             </Field>
-            <Field label="Grade or pay band" htmlFor="pw-grade" required>
+            <Field label="Grade or pay band" htmlFor="pw-grade" required hint="Internal: candidates never see it">
               <Input id="pw-grade" name="grade" list="pw-grades" defaultValue={values.grade} placeholder="For example: BPS-18" required />
               <datalist id="pw-grades">
                 {data.grades.map((g) => (
@@ -112,7 +117,7 @@ export function PositionWizard({ action, values = {}, data }: { action: (prev: A
                 ))}
               </datalist>
             </Field>
-            <Field label="Number of posts" htmlFor="pw-posts" required hint="How many people you want to hire">
+            <Field label="Number of posts" htmlFor="pw-posts" required hint="Internal: candidates never see it">
               <Input id="pw-posts" name="posts" type="number" inputMode="numeric" min={1} max={50} defaultValue={values.posts ?? 1} placeholder="1" required />
             </Field>
           </FormGrid>
@@ -144,15 +149,26 @@ export function PositionWizard({ action, values = {}, data }: { action: (prev: A
             icon: <GraduationCap />,
             content: (
               <>
-                <ChoiceCards
-                  name="rank"
-                  legend="Rank"
-                  required
-                  compact
-                  columns={3}
-                  defaultValue={values.rank || undefined}
-                  options={data.ranks.map((r) => ({ value: r, label: r, icon: RANK_ICONS[r] ?? <GraduationCap /> }))}
-                />
+                <div className="group/rank grid gap-4">
+                  <ChoiceCards
+                    name="rank"
+                    legend="Rank"
+                    required
+                    compact
+                    columns={3}
+                    defaultValue={customRank ? OTHER_RANK : values.rank || undefined}
+                    options={[
+                      ...data.ranks.map((r) => ({ value: r, label: r, icon: RANK_ICONS[r] ?? <GraduationCap /> })),
+                      { value: OTHER_RANK, label: "Other", icon: <PencilLine /> },
+                    ]}
+                  />
+                  {/* Shown only while Other is chosen. */}
+                  <div className="hidden group-has-[input[value=other]:checked]/rank:block">
+                    <Field label="Rank name" htmlFor="pw-rank-other" hint="For a rank that isn't in the list">
+                      <Input id="pw-rank-other" name="rankOther" defaultValue={customRank ? values.rank : ""} placeholder="For example: Professor of Practice" maxLength={60} />
+                    </Field>
+                  </div>
+                </div>
                 <FormGrid>
                   <Field label="Discipline" htmlFor="pw-discipline">
                     <Input id="pw-discipline" name="discipline" defaultValue={values.discipline} placeholder="For example: Mathematics" />

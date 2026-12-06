@@ -2,10 +2,17 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { PrintButton } from "./print-button";
 
-/** DU letterhead for every print-ready page: ads, the Selection Board pack and reports. */
+/**
+ * DU letterhead for every print-ready page: ads, the Selection Board pack and reports.
+ * A faded DU logo sits behind the text. It is fixed, so it stays in view on screen and
+ * the browser repeats it in the middle of every printed page.
+ */
 export function Letterhead({ title, subtitle, children, back }: { title: string; subtitle?: ReactNode; children: ReactNode; back?: string }) {
   return (
-    <div className="mx-auto w-full max-w-[860px] bg-white px-5 py-6 sm:px-10 sm:py-10 print:max-w-none print:p-0">
+    <div className="relative isolate mx-auto w-full max-w-[860px] bg-white px-5 py-6 sm:px-10 sm:py-10 print:max-w-none print:p-0">
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center">
+        <Image src="/du-logo.png" alt="" width={1057} height={367} className="w-[min(70vw,560px)] opacity-[0.07] print:w-[75%]" />
+      </div>
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         {back ? (
           <a href={back} className="text-base">

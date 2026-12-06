@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { getDoc } from "@/lib/positions";
 import { eventPanelists, loadEvent } from "@/lib/scheduling";
-import { belowMinimum, weightedTotal } from "@/lib/scoring";
+import { weightedTotal } from "@/lib/scoring";
 import { RECOMMENDATION_LABELS, ROUND_LABELS } from "@/lib/constants";
 import { formatDateTime, round1 } from "@/lib/format";
 import { saveEvaluationAction } from "@/actions/evaluations";
@@ -35,7 +35,6 @@ export default async function EvaluatePage({ params }: PageProps<"/panel/evaluat
   const locked = ev?.status === "submitted";
   const cancelled = ["cancelled", "declined"].includes(e.status);
   await audit(user.id, "viewed", "evaluation", e.id);
-  const low = ev ? belowMinimum(ev.scores, items) : [];
 
   return (
     <>
@@ -72,7 +71,6 @@ export default async function EvaluatePage({ params }: PageProps<"/panel/evaluat
             <CardHeader title="Scores" description={`${ROUND_LABELS[e.round]} rubric`} />
             <CardBody className="grid gap-3">
               <ScoreFields items={items} scores={ev?.scores ?? {}} disabled={locked || cancelled} />
-              {low.length > 0 && <p className="text-base text-warning">Below the minimum: {low.map((i) => i.label).join(", ")}.</p>}
             </CardBody>
           </Card>
           <Card>

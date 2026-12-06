@@ -1,7 +1,10 @@
 import type { RubricItem, Scores } from "@/lib/db/schema";
 
+/** Every rubric criterion is scored from 0 to this number. */
+export const SCORE_MAX = 10;
+
 /**
- * Weighted total on a 0 to 100 scale. Each item counts as score / maxScore times its weight.
+ * Weighted total on a 0 to 100 scale. Each item counts as score / SCORE_MAX times its weight.
  * Returns null when no item has been scored.
  */
 export function weightedTotal(scores: Scores | null | undefined, items: RubricItem[]): number | null {
@@ -11,21 +14,15 @@ export function weightedTotal(scores: Scores | null | undefined, items: RubricIt
   let any = false;
   for (const it of items) {
     const v = scores[it.key];
-    if (typeof v === "number" && Number.isFinite(v) && it.maxScore > 0) {
+    if (typeof v === "number" && Number.isFinite(v)) {
       any = true;
-      sum += (Math.min(v, it.maxScore) / it.maxScore) * (it.weight || 0);
+      sum += (Math.min(v, SCORE_MAX) / SCORE_MAX) * (it.weight || 0);
     }
   }
   return any ? (sum / totalWeight) * 100 : null;
 }
 
-/** Rubric items where the score is under the item's minimum. */
-export function belowMinimum(scores: Scores | null | undefined, items: RubricItem[]) {
-  if (!scores) return [];
-  return items.filter((i) => typeof scores[i.key] === "number" && scores[i.key] < i.minScore);
-}
-
-/** Reads rubric scores from form fields named `score_<key>`, clamped to 0..maxScore. */
+/** Reads rubric scores from form fields named `score_<key>`, each 0 to SCORE_MAX. */
 export function readScores(fd: FormData, items: RubricItem[]) {
   const scores: Scores = {};
   const errors: string[] = [];
@@ -33,8 +30,8 @@ export function readScores(fd: FormData, items: RubricItem[]) {
     const raw = fd.get(`score_${it.key}`);
     if (raw === null || String(raw).trim() === "") continue;
     const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0 || n > it.maxScore) {
-      errors.push(`${it.label} must be between 0 and ${it.maxScore}.`);
+    if (!Number.isFinite(n) || n < 0 || n > SCORE_MAX) {
+      errors.push(`${it.label} must be between 0 and ${SCORE_MAX}.`);
       continue;
     }
     scores[it.key] = n;

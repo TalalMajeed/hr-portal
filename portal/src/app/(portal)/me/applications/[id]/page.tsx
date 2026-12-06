@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import { requireReadyCandidate } from "@/lib/candidate";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { adverts, applications, applicationStatusHistory, documentRequests, documents, events, offers, positions } from "@/lib/db/schema";
-import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { advertIsOpen, getProfile } from "@/lib/candidate";
 import { APPLICATION_STATUS } from "@/lib/constants";
@@ -26,7 +26,7 @@ import { OfferCard } from "@/components/candidate/offer-card";
 export const metadata: Metadata = { title: "My application" };
 
 export default async function MyApplicationPage({ params, searchParams }: PageProps<"/me/applications/[id]">) {
-  const user = await requireUser(["candidate"]);
+  const user = await requireReadyCandidate();
   const { id } = await params;
   const sp = await searchParams;
   const row = (await db
@@ -51,7 +51,7 @@ export default async function MyApplicationPage({ params, searchParams }: PagePr
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "My applications", href: "/me" }, { label: app.appNo ?? "Application" }]}
+        crumbs={[{ label: "Dashboard", href: "/me" }, { label: app.appNo ?? "Application" }]}
         title={position.title}
         description={`${position.department} · application ${app.appNo} · submitted ${formatDateTime(app.submittedAt)} PKT`}
         meta={<ApplicationStatusBadge status={app.status} />}

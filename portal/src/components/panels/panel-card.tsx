@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
-import { CalendarClock, CalendarPlus, Check, Minus, Send, ShieldAlert, Stamp, UserPlus, UserRoundX, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarPlus, Check, Minus, Send, ShieldAlert, Stamp, UserPlus, UserRoundX, Users, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications, conflicts, panelAvailability, panelMembers, panels, panelSlots, users } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth";
@@ -14,9 +14,12 @@ import {
   removeMemberAction,
   replaceMemberAction,
   sendInvitesAction,
+  sendPollAction,
   setChairAction,
+  setFinalSlotAction,
 } from "@/actions/panels";
-import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
+import { PanelThread } from "./panel-thread";
+import { Card, CardBody, CardHeader, HeaderText } from "@/components/ui/card";
 import { DialogButton, ModalBody } from "@/components/ui/modal";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -35,13 +38,19 @@ const INVITE: Record<string, { label: string; tone: Tone }> = {
   replaced: { label: "Replaced", tone: "neutral" },
 };
 
+const TIME: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "Waiting", tone: "warning" },
+  confirmed: { label: "Confirmed", tone: "success" },
+  declined: { label: "Can't make it", tone: "danger" },
+};
+
 const PANEL_STATUS: Record<string, { label: string; tone: Tone }> = {
   draft: { label: "Draft", tone: "neutral" },
   pending_approval: { label: "With the ED", tone: "warning" },
   approved: { label: "Approved", tone: "success" },
 };
 
-/** One panel: members, invitations, replacements, ED approval and the availability poll. */
+/** One panel: members, invitations, replacements, ED approval, the availability poll, the meeting time and the thread. */
 export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSelect; user: SessionUser }) {
   const members = (await db
     .select({ m: panelMembers, u: users })
@@ -73,6 +82,11 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
   const isApprover = ["ed", "super_admin"].includes(user.role);
   const s = PANEL_STATUS[panel.status];
   const memberCols = active.filter((r) => r.m.inviteStatus === "accepted" || r.m.inviteStatus === "pending");
+  const accepted = active.filter((r) => r.m.inviteStatus === "accepted");
+  const finalSlot = slots.find((x) => x.id === panel.finalSlotId);
+  const now = new Date().toISOString();
+  const upcoming = slots.filter((x) => x.startsAt > now);
+  const confirmedCount = accepted.filter((r) => r.m.timeStatus === "confirmed").length;
 
   const title = panel.name || `${ROUND_LABELS[panel.round]} panel`;
   const directoryPicker = (id: string) =>
@@ -92,19 +106,9 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
     );
 
   return (
-    <section className="grid gap-3" aria-label={title}>
+    <section id={`panel-${panel.id}`} className="grid scroll-mt-20 gap-3" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <IconTile>
-            <Users />
-          </IconTile>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-6 text-ink">{title}</h2>
-            <p className="text-sm text-muted">
-              {ROUND_LABELS[panel.round]} · {active.length} member{active.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        </div>
+        <HeaderText icon={<Users />} title={title} description={`${ROUND_LABELS[panel.round]} · ${active.length} member${active.length === 1 ? "" : "s"}`} />
         <div className="flex max-w-full flex-wrap items-center gap-2">
           <Badge tone={s.tone}>{s.label}</Badge>
           {panel.status === "draft" && (
@@ -235,6 +239,7 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
           <tr>
             <TH>Member</TH>
             <TH>Invitation</TH>
+            {finalSlot && <TH>Meeting time</TH>}
             <TH className="text-right">
               <span className="sr-only">Actions</span>
             </TH>
@@ -243,7 +248,7 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
         <tbody>
           {members.length === 0 && (
             <tr>
-              <td colSpan={3} className="px-4 py-6 text-center text-base text-muted">
+              <td colSpan={finalSlot ? 4 : 3} className="px-4 py-6 text-center text-base text-muted">
                 No members yet. Use Add member to pick people from the directory.
               </td>
             </tr>
@@ -264,6 +269,18 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
                 {m.declineReason && <p className="mt-1 text-sm">Reason: {m.declineReason}</p>}
                 {m.inviteStatus === "replaced" && <p className="mt-1 text-sm">Replaced: {m.replaceReason}</p>}
               </TD>
+              {finalSlot && (
+                <TD>
+                  {m.inviteStatus === "accepted" ? (
+                    <>
+                      <Badge tone={TIME[m.timeStatus].tone}>{TIME[m.timeStatus].label}</Badge>
+                      {m.timeNote && <p className="mt-1 text-sm">{m.timeNote}</p>}
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted">Not asked</span>
+                  )}
+                </TD>
+              )}
               <TD>
                 <div className="flex max-w-full flex-wrap justify-end gap-2">
                   {!m.isChair && m.inviteStatus !== "replaced" && m.inviteStatus !== "declined" && (
@@ -322,9 +339,45 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
 
       <TableCard
         title="Availability poll"
-        description="Offer slots; members tick the ones they can attend. Times are in PKT."
+        description={
+          finalSlot
+            ? `Meeting time: ${formatDateTime(finalSlot.startsAt)} PKT. ${confirmedCount} of ${accepted.length} confirmed.`
+            : panel.pollSentAt
+              ? `Poll sent ${formatShortDate(panel.pollSentAt)}. Members who haven't answered get one reminder after two days. Times are in PKT.`
+              : "Offer slots, then send the poll; members tick the ones they can attend. Times are in PKT."
+        }
         icon={<CalendarClock />}
         actions={
+          <>
+            {upcoming.length > 0 && !finalSlot && (
+              <DialogButton
+                size="sm"
+                variant={panel.pollSentAt ? "secondary" : "primary"}
+                label={
+                  <>
+                    <Send aria-hidden /> {panel.pollSentAt ? "Send poll again" : "Send poll"}
+                  </>
+                }
+                title="Send the availability poll"
+                description="Each member who has accepted gets an email listing the slots, with a link to mark the ones they can attend."
+                icon={<Send />}
+                modalSize="sm"
+              >
+                <ModalBody>
+                  <ActionForm action={sendPollAction} className="grid gap-4" closeOnSuccess>
+                    <input type="hidden" name="panelId" value={panel.id} />
+                    <p className="text-base text-muted">
+                      {upcoming.length} upcoming slot{upcoming.length === 1 ? "" : "s"} to {accepted.length} member{accepted.length === 1 ? "" : "s"} who{" "}
+                      {accepted.length === 1 ? "has" : "have"} accepted.
+                      {accepted.length < active.length ? " Members who accept later see the slots on their panel page." : ""}
+                    </p>
+                    <div>
+                      <SubmitButton pendingText="Sending…">Send poll</SubmitButton>
+                    </div>
+                  </ActionForm>
+                </ModalBody>
+              </DialogButton>
+            )}
           <DialogButton
             variant="secondary"
             size="sm"
@@ -353,6 +406,7 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
               </ActionForm>
             </ModalBody>
           </DialogButton>
+          </>
         }
       >
         <THead>
@@ -365,7 +419,7 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
             ))}
             <TH className="text-right">Available</TH>
             <TH>
-              <span className="sr-only">Remove</span>
+              <span className="sr-only">Actions</span>
             </TH>
           </tr>
         </THead>
@@ -405,18 +459,57 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
                   </Badge>
                 </TD>
                 <TD>
-                  <ActionForm action={deleteSlotAction} showSuccess={false} className="flex justify-end">
-                    <input type="hidden" name="slotId" value={slot.id} />
-                    <ConfirmButton variant="ghost" question="Remove slot?" confirmText="Remove">
-                      Remove
-                    </ConfirmButton>
-                  </ActionForm>
+                  {slot.id === panel.finalSlotId ? (
+                    <div className="flex justify-end">
+                      <Badge tone="teal">
+                        <CalendarCheck className="size-3.5" aria-hidden /> Meeting time
+                      </Badge>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {slot.startsAt <= now ? (
+                        <span className="text-sm text-muted">Past</span>
+                      ) : (
+                      <DialogButton
+                        size="sm"
+                        variant="secondary"
+                        label="Pick this time"
+                        title="Set the meeting time"
+                        description={`${formatDateTime(slot.startsAt)} PKT, ${slot.durationMin} minutes. ${yes} of ${memberCols.length} said they can attend.`}
+                        icon={<CalendarCheck />}
+                        modalSize="sm"
+                      >
+                        <ModalBody>
+                          <ActionForm action={setFinalSlotAction} className="grid gap-4" closeOnSuccess>
+                            <input type="hidden" name="slotId" value={slot.id} />
+                            <p className="text-base text-muted">
+                              {finalSlot
+                                ? "This replaces the current meeting time. Members get an updated calendar invitation and are asked to confirm again."
+                                : "Each member who has accepted gets a calendar invitation and is asked to confirm. Anyone who hasn't confirmed after a day gets one reminder."}
+                            </p>
+                            <div>
+                              <SubmitButton pendingText="Sending…">Set time and send invitations</SubmitButton>
+                            </div>
+                          </ActionForm>
+                        </ModalBody>
+                      </DialogButton>
+                      )}
+                      <ActionForm action={deleteSlotAction} showSuccess={false}>
+                        <input type="hidden" name="slotId" value={slot.id} />
+                        <ConfirmButton variant="ghost" question="Remove slot?" confirmText="Remove">
+                          Remove
+                        </ConfirmButton>
+                      </ActionForm>
+                    </div>
+                  )}
                 </TD>
               </TR>
             );
           })}
         </tbody>
       </TableCard>
+
+      <PanelThread panelId={panel.id} viewerId={user.id} anchor={`panel-${panel.id}-messages`} />
 
       {declared.length > 0 && (
         <Card>

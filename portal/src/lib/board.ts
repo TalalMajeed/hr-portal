@@ -24,6 +24,7 @@ import {
 } from "@/lib/db/schema";
 import { getDoc } from "@/lib/positions";
 import { average } from "@/lib/format";
+import { SCORE_MAX } from "@/lib/scoring";
 import { isEligible } from "@/lib/eligibility";
 
 /** Weighted score out of 100 for one score sheet against a rubric round. */
@@ -34,7 +35,7 @@ export function weightedScore(scores: Scores, items: RubricItem[]) {
   for (const i of items) {
     const v = scores[i.key];
     if (typeof v !== "number") return null;
-    sum += (v / i.maxScore) * i.weight;
+    sum += (Math.min(v, SCORE_MAX) / SCORE_MAX) * i.weight;
   }
   return (sum / totalWeight) * 100;
 }

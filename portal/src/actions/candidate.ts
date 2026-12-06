@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { cleanPhone, CNIC_RE, formatCnic } from "@/lib/phone";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
   type Education,
   type Experience,
   type Publication,
+  type DocumentKind,
   type Reference,
 } from "@/lib/db/schema";
 import { assertUser } from "@/lib/auth";
@@ -29,7 +31,7 @@ import { checkEligibility } from "@/lib/eligibility";
 import { getDoc, setStage } from "@/lib/positions";
 import { isFile, saveUpload } from "@/lib/uploads";
 import { detectDuplicate } from "@/lib/duplicates";
-import { advertIsOpen, emailHr, getProfile, profileDocuments } from "@/lib/candidate";
+import { advertIsOpen, emailHr, getProfile, loadProfileProgress, profileDocuments } from "@/lib/candidate";
 import { documentKindLabel, ROUND_LABELS, TIMEZONES } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { STATEMENT_LABELS } from "@/components/applications/profile-view";
@@ -41,39 +43,53 @@ import { done, fail, safe, str, type ActionState } from "@/lib/action-state";
 
 const personalSchema = z.object({
   name: z.string().min(2, "Enter your full name."),
-  phone: z.string().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a mobile number with country code."),
-  cnic: z.union([z.literal(""), z.string().regex(/^\d{5}-?\d{7}-?\d$/, "Enter the CNIC as 12345-1234567-1.")]),
+  phone: z.string().refine((v) => !!cleanPhone(v), "Enter a mobile number with country code.").transform((v) => cleanPhone(v)!),
+  cnic: z.union([z.literal(""), z.string().transform(formatCnic).refine((v) => CNIC_RE.test(v), "Enter all 13 digits of the CNIC.")]),
   dateOfBirth: z.union([z.literal(""), z.iso.date("Enter a valid date.")]),
 });
 
+/**
+ * Saves personal details as the candidate types. Fields that pass are saved; fields that don't
+ * keep their last saved value and come back as field errors.
+ */
 export async function savePersonalAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safe(async () => {
     const user = await assertUser(["candidate"]);
-    const parsed = personalSchema.safeParse({ name: str(fd, "name"), phone: str(fd, "phone"), cnic: str(fd, "cnic"), dateOfBirth: str(fd, "dateOfBirth") });
-    if (!parsed.success) {
-      return fail("Check the highlighted fields.", Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+    const input = { name: str(fd, "name"), phone: str(fd, "phone"), cnic: str(fd, "cnic"), dateOfBirth: str(fd, "dateOfBirth") };
+    const fieldErrors: Record<string, string> = {};
+    const ok = {} as Partial<typeof input>;
+    for (const key of Object.keys(input) as (keyof typeof input)[]) {
+      const r = personalSchema.shape[key].safeParse(input[key]);
+      if (r.success) ok[key] = r.data;
+      else fieldErrors[key] = r.error.issues[0].message;
     }
     const timezone = str(fd, "timezone");
     const values = {
-      cnic: parsed.data.cnic,
-      dateOfBirth: parsed.data.dateOfBirth,
+      ...(ok.cnic !== undefined ? { cnic: ok.cnic } : {}),
+      ...(ok.dateOfBirth !== undefined ? { dateOfBirth: ok.dateOfBirth } : {}),
       gender: str(fd, "gender"),
-      domicile: str(fd, "domicile"),
+      domicile: str(fd, "domicile").slice(0, 100),
       province: str(fd, "province"),
-      address: str(fd, "address"),
-      city: str(fd, "city"),
-      country: str(fd, "country") || "Pakistan",
+      address: str(fd, "address").slice(0, 300),
+      city: str(fd, "city").slice(0, 100),
+      country: str(fd, "country").slice(0, 100) || "Pakistan",
       timezone: TIMEZONES.some((t) => t.value === timezone) ? timezone : "Asia/Karachi",
-      researchInterests: str(fd, "researchInterests"),
+      researchInterests: str(fd, "researchInterests").slice(0, 1000),
       updatedAt: new Date().toISOString(),
     };
-    await db.update(users).set({ name: parsed.data.name, phone: parsed.data.phone }).where(eq(users.id, user.id));
+    const userValues = { ...(ok.name ? { name: ok.name } : {}), ...(ok.phone ? { phone: ok.phone } : {}) };
+    if (Object.keys(userValues).length) await db.update(users).set(userValues).where(eq(users.id, user.id));
     const existing = (await db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, user.id)))[0];
     if (existing) await db.update(candidateProfiles).set(values).where(eq(candidateProfiles.userId, user.id));
     else await db.insert(candidateProfiles).values({ userId: user.id, ...values });
     await audit(user.id, "profile_updated", "user", user.id, "personal details");
     revalidatePath("/me/profile");
-    return done("Personal details saved.");
+    if (Object.keys(fieldErrors).length) {
+      // Still a save: refresh so the checklist shows what did go in.
+      refresh();
+      return fail("Saved, except the fields marked below.", fieldErrors);
+    }
+    return done("Saved.");
   });
 }
 
@@ -88,6 +104,7 @@ const sectionSchemas = {
       field: s(),
       year: z.string().trim().regex(/^(19|20)\d{2}$/, "Enter the year as four digits, such as 2018."),
       grade: s(40),
+      docId: z.number().int().positive().optional(),
     }),
   ),
   experience: z.array(
@@ -98,6 +115,7 @@ const sectionSchemas = {
       to: z.union([z.literal(""), z.iso.date()]).default(""),
       current: z.boolean().default(false),
       duties: s(1000),
+      docId: z.number().int().positive().optional(),
     }),
   ),
   publications: z.array(
@@ -148,59 +166,84 @@ export async function saveSectionAction(_: ActionState, fd: FormData): Promise<A
         if (p.authorPosition > count) return fail(`Your author position is higher than the number of authors listed (entry ${i + 1}). Separate authors with semicolons.`);
       }
     }
+    const existing = (await db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, user.id)))[0];
     const values: Partial<typeof candidateProfiles.$inferInsert> = { updatedAt: new Date().toISOString() };
-    if (section === "education") values.education = parsed.data as Education[];
-    if (section === "experience") values.experience = (parsed.data as Experience[]).map((e) => ({ ...e, to: e.current ? "" : e.to }));
+    let released: number[] = [];
+    if (section === "education" || section === "experience") {
+      // Each entry may carry its document. Keep only documents this candidate owns, of the right
+      // kind, and let go of any document an entry no longer points to.
+      const kind = ENTRY_KIND[section];
+      const mine = new Set((await profileDocuments(user.id)).filter((d) => d.kind === kind).map((d) => d.id));
+      const rows = (parsed.data as (Education | Experience)[]).map((r) => (r.docId && !mine.has(r.docId) ? { ...r, docId: undefined } : r));
+      const before = ((existing?.[section] ?? []) as (Education | Experience)[]).map((r) => r.docId).filter((id): id is number => !!id);
+      const after = new Set(rows.map((r) => r.docId));
+      released = before.filter((id) => !after.has(id));
+      if (section === "education") values.education = rows as Education[];
+      else values.experience = (rows as Experience[]).map((e) => ({ ...e, to: e.current ? "" : e.to }));
+    }
     if (section === "publications") values.publications = parsed.data as Publication[];
     if (section === "references") values.references = parsed.data as Reference[];
-    const existing = (await db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, user.id)))[0];
     if (existing) await db.update(candidateProfiles).set(values).where(eq(candidateProfiles.userId, user.id));
     else await db.insert(candidateProfiles).values({ userId: user.id, ...values });
+    for (const id of released) await releaseProfileDocument(user.id, id);
     await audit(user.id, "profile_updated", "user", user.id, section);
     revalidatePath("/me/profile");
     return done("Saved.");
   });
 }
 
-const PROFILE_KINDS = ["cv", "degree", "experience_letter", "cnic", "photo", "other"] as const;
+/** The document kind uploaded with each entry of a profile section. */
+const ENTRY_KIND = { education: "degree", experience: "experience_letter" } as const;
 
-export async function uploadProfileDocumentAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safe(async () => {
-    const user = await assertUser(["candidate"]);
-    const kind = str(fd, "kind") as (typeof PROFILE_KINDS)[number];
-    if (!PROFILE_KINDS.includes(kind)) return fail("Choose what kind of document this is.");
-    const file = fd.get("file");
-    if (!isFile(file)) return fail("Choose a file to upload.");
-    if (kind === "photo" && !/\.(jpe?g|png)$/i.test(file.name)) return fail("The photograph must be a JPG or PNG.");
-    const r = await saveUpload(file, { kind, ownerUserId: user.id, uploadedBy: user.id, label: str(fd, "label") || documentKindLabel(kind) });
-    if (!r.ok) return fail(r.error);
-    revalidatePath("/me/profile");
-    return done(`${file.name} uploaded.`);
-  });
+const LABELS: Record<string, string> = {
+  photo: "Passport-size photograph",
+  cnic: "CNIC copy",
+  cv: "CV",
+  degree: "Degree certificate",
+  experience_letter: "Experience letter",
+};
+
+/**
+ * Takes a profile document off the profile. A file that a submitted application still lists
+ * stays for that application; any other is deleted.
+ */
+async function releaseProfileDocument(userId: number, id: number) {
+  const doc = (await db.select().from(documents).where(eq(documents.id, id)))[0];
+  if (!doc || doc.ownerUserId !== userId || doc.applicationId) return;
+  const referenced = (await db.select({ snapshot: applications.snapshot }).from(applications).where(eq(applications.candidateId, userId))).some((a) =>
+    a.snapshot?.documents.some((d) => d.id === id),
+  );
+  if (referenced) {
+    await db.update(documents).set({ ownerUserId: null, label: `${doc.label || documentKindLabel(doc.kind)} (replaced on the profile)` }).where(eq(documents.id, id));
+  } else {
+    await db.delete(documents).where(eq(documents.id, id));
+  }
+  await audit(userId, "document_removed", "document", id, doc.filename);
 }
 
-export async function deleteProfileDocumentAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safe(async () => {
-    const user = await assertUser(["candidate"]);
-    const id = Number(str(fd, "id"));
-    const doc = (await db.select().from(documents).where(eq(documents.id, id)))[0];
-    if (!doc || doc.ownerUserId !== user.id || doc.applicationId) return fail("That document can't be removed.");
-    // Submitted applications keep their own frozen list; only unlink the file from the profile.
-    const referenced = (await db
-      .select({ snapshot: applications.snapshot })
-      .from(applications)
-      .where(eq(applications.candidateId, user.id))
-      )
-      .some((a) => a.snapshot?.documents.some((d) => d.id === id));
-    if (referenced) {
-      await db.update(documents).set({ ownerUserId: null, label: `${doc.label || documentKindLabel(doc.kind)} (removed from profile)` }).where(eq(documents.id, id));
-    } else {
-      await db.delete(documents).where(eq(documents.id, id));
-    }
-    await audit(user.id, "document_removed", "document", id, doc.filename);
-    revalidatePath("/me/profile");
-    return done("Document removed.");
-  });
+export type ProfileUploadResult = { ok: true; doc: { id: number; filename: string } } | { ok: false; error: string };
+
+/**
+ * Uploads one profile document the moment the candidate picks it. The photograph, CNIC copy and
+ * CV replace the earlier file; degree certificates and experience letters belong to one entry,
+ * which saves the new id with the section.
+ */
+export async function uploadProfileFileAction(fd: FormData): Promise<ProfileUploadResult> {
+  const user = await assertUser(["candidate"]);
+  const kind = str(fd, "kind");
+  if (!(kind in LABELS)) return { ok: false, error: "Choose what kind of document this is." };
+  const file = fd.get("file");
+  if (!isFile(file)) return { ok: false, error: "Choose a file to upload." };
+  if (kind === "photo" && !/\.(jpe?g|png)$/i.test(file.name)) return { ok: false, error: "The photograph must be a JPG or PNG." };
+  const label = str(fd, "label").slice(0, 120) || LABELS[kind];
+  const r = await saveUpload(file, { kind: kind as DocumentKind, ownerUserId: user.id, uploadedBy: user.id, label });
+  if (!r.ok) return { ok: false, error: r.error };
+  if (kind === "photo" || kind === "cnic" || kind === "cv") {
+    for (const d of await profileDocuments(user.id)) if (d.kind === kind && d.id !== r.id) await releaseProfileDocument(user.id, d.id);
+  }
+  revalidatePath("/me/profile");
+  refresh();
+  return { ok: true, doc: { id: r.id, filename: file.name } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -211,6 +254,7 @@ export async function deleteProfileDocumentAction(_: ActionState, fd: FormData):
 export async function startApplicationAction(positionId: number): Promise<void> {
   const user = await assertUser(["candidate"]);
   if (!Number.isInteger(positionId) || !user.emailVerified) return;
+  if (!(await loadProfileProgress(user)).complete) return;
   const row = (
     await db
       .select({ position: positions, advert: adverts })
@@ -244,6 +288,7 @@ export async function saveApplicationAction(_: ActionState, fd: FormData): Promi
     const { position, advert } = row;
     if (!advertIsOpen(advert)) return fail("This position has closed and no longer takes applications.");
     if (!user.emailVerified) return fail("Verify your email before you apply.");
+    if (!(await loadProfileProgress(user)).complete) return fail("Finish your profile first. My profile lists what is still missing.");
 
     let app = (await db
       .select()

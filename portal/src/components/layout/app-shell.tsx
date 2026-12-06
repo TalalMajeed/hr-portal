@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { emails } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth";
 import { ROLE_HOME, ROLE_LABELS, STAFF_ROLES } from "@/lib/constants";
-import { relativeDays, formatDateTime } from "@/lib/format";
+import { formatDateTime, initials, relativeDays } from "@/lib/format";
 import { signOutAction } from "@/actions/auth";
 import { Logo } from "./logo";
 import { MobileNav } from "./mobile-nav";
@@ -14,11 +14,8 @@ import { Sidebar } from "./sidebar";
 import { SearchPalette } from "./search-palette";
 import { Notifications, type NotificationItem } from "./notifications";
 import { SIDEBAR_COOKIE, searchablePages, sectionsFor } from "./nav-items";
-
-function initials(name: string) {
-  const words = name.replace(/\b(Dr|Prof|Mr|Ms|Mrs|Justice)\.?\s|\(R\)\s?/g, "").trim().split(/\s+/);
-  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
-}
+import { Avatar } from "./avatar";
+import { loadProfileProgress, profilePhotoId } from "@/lib/candidate";
 
 function capitalise(text: string) {
   return text ? text[0].toUpperCase() + text.slice(1) : text;
@@ -38,7 +35,12 @@ function notificationHref(user: SessionUser, e: { applicationId: number | null; 
 export async function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const jar = await cookies();
   const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "1";
-  const sections = sectionsFor(user.role);
+  // A candidate whose profile isn't complete sees only the dashboard (their steps) and the profile.
+  const candidate = user.role === "candidate";
+  const locked = candidate && !(await loadProfileProgress(user)).complete;
+  const photoId = candidate ? await profilePhotoId(user.id) : null;
+  const sections = locked ? sectionsFor(user.role).filter((s) => s.key === "me" || s.key === "profile") : sectionsFor(user.role);
+  const searchPages = locked ? searchablePages(user.role).filter((p) => ["/me", "/me/profile", "/account"].includes(p.href)) : searchablePages(user.role);
   const home = ROLE_HOME[user.role];
 
   const latest = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(15);
@@ -62,7 +64,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
   const allHref = ["super_admin", "hr"].includes(user.role) ? "/admin/emails" : undefined;
 
   const mobileItems = [...sections.map((s) => ({ href: s.href, label: s.label, icon: s.icon, exact: s.exact, match: s.match })), { href: "/account", label: "My account", icon: "user" }];
-  const userInfo = { name: user.name, roleLabel: ROLE_LABELS[user.role], initials: initials(user.name) };
+  const userInfo = { name: user.name, roleLabel: ROLE_LABELS[user.role], initials: initials(user.name), photoUrl: photoId ? `/api/avatar?v=${photoId}` : undefined };
 
   return (
     <div className="flex min-h-dvh">
@@ -76,7 +78,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
                 footer={
                   <div className="flex items-center justify-between gap-3">
                     <a href="/account" className="flex min-w-0 items-center gap-2.5 no-underline">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-sm font-semibold text-teal-dark">{userInfo.initials}</span>
+                      <Avatar initials={userInfo.initials} photoUrl={userInfo.photoUrl} />
                       <span className="min-w-0">
                         <span className="block truncate text-base font-medium text-ink">{user.name}</span>
                         <span className="block truncate text-sm text-muted">{userInfo.roleLabel}</span>
@@ -93,7 +95,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
               <Logo href={home} className="h-7 w-auto" />
             </div>
             <div className="flex flex-1 justify-end sm:justify-start">
-              <SearchPalette pages={searchablePages(user.role)} />
+              <SearchPalette pages={searchPages} />
             </div>
             <Notifications items={items} unread={unread} allHref={allHref} />
           </div>

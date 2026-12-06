@@ -121,3 +121,9 @@ export function slug(text: string) {
 export function firstName(name: string) {
   return name.split(" ").find((w) => w && !/^(Dr|Prof|Mr|Ms|Mrs|Engr|Justice|\(R\))\.?$/i.test(w)) ?? name;
 }
+
+/** Two letters for an avatar, skipping titles such as Dr, Prof and Justice (R). */
+export function initials(name: string) {
+  const words = name.replace(/\b(Dr|Prof|Mr|Ms|Mrs|Justice)\.?\s|\(R\)\s?/g, "").trim().split(/\s+/);
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}

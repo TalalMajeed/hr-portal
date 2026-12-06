@@ -63,6 +63,8 @@ Every email is kept in the portal record (HR sees them under Emails, each person
 - Keep the SMTP settings out of `.env.local`: the local database is full of test accounts. To try delivery locally, pass them on the command line for one run.
 - Addresses on reserved test domains (`.test`, `.example`, `example.com`) are never sent to, so test accounts don't bounce.
 - Settings, Email, Send a test email (super admin) sends one email straight through the server and shows the server's answer.
+- Local demonstrations: run `mailpit` (Homebrew: `brew install mailpit`) and set `MAILPIT_INBOX=demo@du.test` in `.env.local`. Every email, test accounts included, then goes to Mailpit and lands in that one mailbox at http://localhost:8025, with the real recipient shown as the name on the To line. It takes priority over SMTP and is ignored on Vercel Production. Remove the line to go back to keeping emails in the record only.
+- Panel invitations and confirmed panel times carry a calendar invitation (`.ics`), so mail apps offer to add them to the calendar.
 
 ## Repository layout
 

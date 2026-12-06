@@ -61,8 +61,13 @@ export async function eventPanelists(e: Pick<EventRow, "panelId" | "applicationI
   return members.filter((m) => !conflicted.has(m.user.id));
 }
 
+/**
+ * Where a panel member's email should take them. External members have no password, so their
+ * link is the secure link, carrying the page they should land on.
+ */
 export function panelLink(user: { external: boolean; accessToken: string | null }, path = "/panel") {
-  return user.external && user.accessToken ? appUrl(`/x/${user.accessToken}`) : appUrl(path);
+  if (!(user.external && user.accessToken)) return appUrl(path);
+  return appUrl(`/x/${user.accessToken}${path === "/panel" ? "" : `?next=${encodeURIComponent(path)}`}`);
 }
 
 export function isPlaceholder(email: string) {

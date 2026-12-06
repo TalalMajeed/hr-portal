@@ -79,11 +79,11 @@ const SECTIONS: Section[] = [
   { key: "agency", label: "Open positions", icon: "briefcase", roles: ["agency"], pages: [{ href: "/agency", label: "Open positions", icon: "briefcase", description: "Positions you can add candidates to" }] },
   {
     key: "me",
-    label: "My applications",
+    label: "Dashboard",
     icon: "home",
     roles: ["candidate"],
     exact: true,
-    pages: [{ href: "/me", label: "My applications", icon: "home", description: "Your applications and invitations" }],
+    pages: [{ href: "/me", label: "Dashboard", icon: "home", description: "Your next steps, applications and invitations" }],
   },
   { key: "profile", label: "My profile", icon: "user", roles: ["candidate"], pages: [{ href: "/me/profile", label: "My profile", icon: "user", description: "Qualifications, experience and documents" }] },
   { key: "careers", label: "Browse jobs", icon: "search", roles: ["candidate"], pages: [{ href: "/#positions", label: "Browse jobs", icon: "search", description: "Open positions at DU" }] },

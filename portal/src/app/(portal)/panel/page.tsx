@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { CalendarClock, CalendarDays, ClipboardCheck, ListTodo, Mail, MapPin, Users, Video } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ListTodo, Mail, MapPin, Users, Video } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications, conflicts, events, evaluations, panelAvailability, panelSlots, positions, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { panelsForUser, panelApplicationIds } from "@/lib/access";
 import { ROUND_LABELS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
-import { declareConflictAction, saveAvailabilityAction } from "@/actions/panels";
+import { declareConflictAction, respondTimeAction, saveAvailabilityAction } from "@/actions/panels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -56,7 +56,7 @@ export default async function PanelHome() {
   const marks = futureSlots.length
     ? await db.select().from(panelAvailability).where(and(eq(panelAvailability.userId, user.id), inArray(panelAvailability.slotId, futureSlots.map((s) => s.id))))
     : [];
-  const availabilityOwed = accepted.filter((m) => futureSlots.some((s) => s.panelId === m.panel.id) && !futureSlots.some((s) => s.panelId === m.panel.id && marks.some((k) => k.slotId === s.id)));
+  const availabilityOwed = accepted.filter((m) => !m.panel.finalSlotId && futureSlots.some((s) => s.panelId === m.panel.id) && !futureSlots.some((s) => s.panelId === m.panel.id && marks.some((k) => k.slotId === s.id)));
 
   // Conflict declarations still owed: candidates scheduled on my panels I haven't answered for.
   const declared = acceptedIds.length ? await db.select().from(conflicts).where(and(eq(conflicts.userId, user.id), inArray(conflicts.panelId, acceptedIds))) : [];
@@ -68,7 +68,13 @@ export default async function PanelHome() {
     conflictOwed.push({ panelId: s.e.panelId, appId: s.appId, name: s.name });
   }
 
-  const todoCount = pending.length + availabilityOwed.length + conflictOwed.length + toEvaluate.length;
+  // Meeting times HR has set that I haven't confirmed yet.
+  const timeOwed = accepted
+    .filter((m) => m.member.timeStatus === "pending")
+    .map((m) => ({ ...m, slot: futureSlots.find((s) => s.id === m.panel.finalSlotId) }))
+    .filter((m) => !!m.slot);
+
+  const todoCount = pending.length + timeOwed.length + availabilityOwed.length + conflictOwed.length + toEvaluate.length;
 
   return (
     <>
@@ -120,6 +126,28 @@ export default async function PanelHome() {
                     </TodoItem>
                   );
                 })}
+
+                {timeOwed.map(({ panel, slot }) => (
+                  <TodoItem
+                    key={`time-${panel.id}`}
+                    icon={<CalendarCheck />}
+                    title={`Confirm the meeting time: ${formatDateTime(slot!.startsAt)} PKT`}
+                    meta={`${posTitle(panel.positionId)} · ${ROUND_LABELS[panel.round]} panel · ${slot!.durationMin} minutes`}
+                  >
+                    <div className="flex flex-wrap gap-2">
+                      <ActionForm action={respondTimeAction}>
+                        <input type="hidden" name="panelId" value={panel.id} />
+                        <input type="hidden" name="response" value="confirm" />
+                        <SubmitButton size="sm" pendingText="Confirming…">
+                          I can attend
+                        </SubmitButton>
+                      </ActionForm>
+                      <ButtonLink href={`/panel/panels/${panel.id}#meeting-time`} size="sm" variant="secondary">
+                        I can&apos;t make it
+                      </ButtonLink>
+                    </div>
+                  </TodoItem>
+                ))}
 
                 {availabilityOwed.map(({ panel }) => (
                   <TodoItem key={`av-${panel.id}`} icon={<CalendarClock />} title="Mark the slots you can attend" meta={`${posTitle(panel.positionId)} · ${ROUND_LABELS[panel.round]} panel`}>

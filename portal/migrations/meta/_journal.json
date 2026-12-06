@@ -22,6 +22,27 @@
       "when": 1796151647508,
       "tag": "0002_notifications_seen_at",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796582076886,
+      "tag": "0003_panel_times_and_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796582082288,
+      "tag": "0004_fixed_score_scale",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796583030891,
+      "tag": "0005_panel_email_templates",
+      "breakpoints": true
     }
   ]
 }

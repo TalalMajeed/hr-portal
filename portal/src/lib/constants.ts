@@ -176,10 +176,10 @@ export const TIMEZONES = [
 
 export const DOCUMENT_KINDS: { value: string; label: string }[] = [
   { value: "cv", label: "CV" },
-  { value: "degree", label: "Degree or transcript" },
+  { value: "degree", label: "Degree certificate" },
   { value: "experience_letter", label: "Experience letter" },
   { value: "cnic", label: "CNIC copy" },
-  { value: "photo", label: "Photograph" },
+  { value: "photo", label: "Passport-size photograph" },
   { value: "other", label: "Other" },
 ];
 

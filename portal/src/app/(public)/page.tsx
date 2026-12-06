@@ -1,20 +1,20 @@
 import Image from "next/image";
-import { and, asc, eq, gt, ilike, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, lte, or, sql } from "drizzle-orm";
 import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { adverts, positions } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
 import { DEPARTMENTS, ROLE_HOME } from "@/lib/constants";
-import { formatDate, relativeDays } from "@/lib/format";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Pagination } from "@/components/ui/pagination";
-import { PositionCard } from "@/components/careers/position-card";
+import { OpeningsTable, type OpeningSort } from "@/components/careers/openings-table";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 25;
+const SORTS: Record<OpeningSort, true> = { title: true, dept: true, type: true, posted: true, closes: true };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
@@ -23,6 +23,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const dept = one(sp.dept);
   const type = one(sp.type);
   const closes = one(sp.closes);
+  const sort: OpeningSort = Object.hasOwn(SORTS, one(sp.sort)) ? (one(sp.sort) as OpeningSort) : "closes";
+  const dir = one(sp.dir) === "desc" ? "desc" : "asc";
   const now = new Date();
   const user = await getUser();
 
@@ -48,16 +50,26 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     .from(adverts)
     .innerJoin(positions, eq(positions.id, adverts.positionId))
     .where(and(...where))
-    .orderBy(asc(adverts.closingAt), asc(positions.id))
+    .orderBy(
+      (dir === "asc" ? asc : desc)(
+        { title: positions.title, dept: positions.department, type: positions.type, posted: adverts.publishedAt, closes: adverts.closingAt }[sort],
+      ),
+      asc(adverts.closingAt),
+      asc(positions.id),
+    )
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
 
-  const hrefFor = (n: number) => {
+  const hrefFor = (n: number, s: OpeningSort = sort, d: "asc" | "desc" = dir) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (dept) params.set("dept", dept);
     if (type) params.set("type", type);
     if (closes) params.set("closes", closes);
+    if (s !== "closes" || d !== "asc") {
+      params.set("sort", s);
+      params.set("dir", d);
+    }
     if (n > 1) params.set("page", String(n));
     const qs = params.toString();
     return `/${qs ? `?${qs}` : ""}#positions`;
@@ -103,6 +115,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             role="search"
             className="grid gap-4 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[2fr_1.4fr_1fr_1fr_auto] lg:items-end"
           >
+            {(sort !== "closes" || dir !== "asc") && (
+              <>
+                <input type="hidden" name="sort" value={sort} />
+                <input type="hidden" name="dir" value={dir} />
+              </>
+            )}
             <Field label="Search" htmlFor="q">
               <Input id="q" name="q" type="search" placeholder="Title or subject" defaultValue={q} />
             </Field>
@@ -142,11 +160,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             </div>
           </form>
 
-          {total > 0 && (filtered || pages > 1) && (
-            <p className="mt-4 text-base text-muted" aria-live="polite">
-              {pages > 1 ? `Showing ${from} to ${to} of ${total} positions` : `${total} ${total === 1 ? "position" : "positions"}`}
-              {filtered ? " for these filters" : ""}
-            </p>
+          {total > 0 && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-base text-muted" aria-live="polite">
+                Results <span className="font-medium text-ink">{from}</span> to <span className="font-medium text-ink">{to}</span> of{" "}
+                <span className="font-medium text-ink">{total}</span> {total === 1 ? "opening" : "openings"}
+                {filtered ? " for these filters" : ""}
+              </p>
+              <Pagination page={page} pages={pages} hrefFor={hrefFor} />
+            </div>
           )}
 
           {rows.length === 0 ? (
@@ -165,25 +187,24 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               </EmptyState>
             </div>
           ) : (
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {rows.map(({ p, a }) => (
-                <li key={p.id}>
-                  <PositionCard
-                    code={p.code}
-                    title={p.title}
-                    type={p.type}
-                    department={p.department}
-                    grade={p.grade}
-                    posts={p.posts}
-                    closing={formatDate(a.closingAt)}
-                    closingRelative={relativeDays(a.closingAt)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <div className="mt-3">
+              <OpeningsTable
+                rows={rows.map(({ p, a }) => ({
+                  code: p.code,
+                  title: p.title,
+                  department: p.department,
+                  type: p.type,
+                  postedAt: a.publishedAt,
+                  closingAt: a.closingAt,
+                }))}
+                sort={sort}
+                dir={dir}
+                sortHref={(s, d) => hrefFor(1, s, d)}
+              />
+            </div>
           )}
 
-          <Pagination page={page} pages={pages} hrefFor={hrefFor} className="mt-8" />
+          <Pagination page={page} pages={pages} hrefFor={hrefFor} className="mt-6" />
         </div>
       </section>
     </>

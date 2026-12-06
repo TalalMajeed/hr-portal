@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import Link from "next/link";
-import { ArrowLeft, Banknote, CalendarClock, CircleCheck, ClipboardCheck, FileText, GraduationCap, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Building2, CalendarClock, CircleCheck, ClipboardCheck, FileText, GraduationCap, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
@@ -189,17 +189,10 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
               <CardBody className="grid gap-4">
                 <dl className="grid gap-3 text-base">
                   <div className="flex gap-3">
-                    <Banknote className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                    <Building2 className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
                     <div>
-                      <dt className="text-sm text-muted">Grade or pay scale</dt>
-                      <dd className="font-semibold">{p.grade}</dd>
-                    </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                    <div>
-                      <dt className="text-sm text-muted">Vacancies</dt>
-                      <dd className="font-semibold">{p.posts}</dd>
+                      <dt className="text-sm text-muted">Department</dt>
+                      <dd className="font-semibold">{p.department}</dd>
                     </div>
                   </div>
                   <div className="flex gap-3">

@@ -6,6 +6,7 @@ import type { RoundKind, RubricContent, RubricItem } from "@/lib/db/schema";
 import { Input } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { SCORE_MAX } from "@/lib/scoring";
 
 const ROUNDS: { key: RoundKind; label: string }[] = [
   { key: "shortlisting", label: "Shortlisting" },
@@ -44,17 +45,16 @@ export function RubricEditor({ initial }: { initial: RubricContent }) {
         ))}
       </div>
 
+      <p className="text-base text-muted">Every criterion is scored from 0 to {SCORE_MAX}. The weights decide how much each one counts towards the total out of 100.</p>
       <div className="grid gap-3">
-        <div className="hidden grid-cols-[minmax(0,1fr)_96px_96px_96px_36px] gap-3 text-sm font-medium text-muted sm:grid" aria-hidden>
+        <div className="hidden grid-cols-[minmax(0,1fr)_96px_36px] gap-3 text-sm font-medium text-muted sm:grid" aria-hidden>
           <span>Criterion</span>
           <span>Weight %</span>
-          <span>Max score</span>
-          <span>Min score</span>
           <span />
         </div>
         {items.map((it, i) => (
-          <div key={i} className="grid grid-cols-3 gap-3 border-t border-hairline pt-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_96px_96px_96px_36px] sm:border-t-0 sm:pt-0">
-            <label className="col-span-3 grid gap-1 sm:col-span-1">
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 border-t border-hairline pt-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_96px_36px] sm:items-center sm:border-t-0 sm:pt-0">
+            <label className="col-span-2 grid gap-1 sm:col-span-1">
               <span className="text-sm text-muted sm:sr-only">Criterion</span>
               <Input value={it.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="For example: Subject knowledge" />
             </label>
@@ -62,15 +62,7 @@ export function RubricEditor({ initial }: { initial: RubricContent }) {
               <span className="text-sm text-muted sm:sr-only">Weight %</span>
               <Input placeholder="25" type="number" inputMode="numeric" min={0} max={100} value={it.weight} onChange={(e) => update(i, { weight: Number(e.target.value) })} />
             </label>
-            <label className="grid gap-1">
-              <span className="text-sm text-muted sm:sr-only">Max score</span>
-              <Input placeholder="10" type="number" inputMode="numeric" min={1} value={it.maxScore} onChange={(e) => update(i, { maxScore: Number(e.target.value) })} />
-            </label>
-            <label className="grid gap-1">
-              <span className="text-sm text-muted sm:sr-only">Min score</span>
-              <Input placeholder="0" type="number" inputMode="numeric" min={0} value={it.minScore} onChange={(e) => update(i, { minScore: Number(e.target.value) })} />
-            </label>
-            <div className="col-span-3 flex justify-end sm:col-span-1">
+            <div className="flex justify-end">
               <button
                 type="button"
                 aria-label={`Remove ${it.label || "criterion"}`}
@@ -85,7 +77,7 @@ export function RubricEditor({ initial }: { initial: RubricContent }) {
         {items.length === 0 && <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-base text-muted">No criteria for this round yet.</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="secondary" size="sm" onClick={() => setItems((xs) => [...xs, { key: "", label: "", weight: 0, maxScore: 10, minScore: 0 }])}>
+        <Button variant="secondary" size="sm" onClick={() => setItems((xs) => [...xs, { key: "", label: "", weight: 0 }])}>
           <Plus aria-hidden /> Add a criterion
         </Button>
         <p className={cn("text-base font-semibold tabular-nums", items.length && total !== 100 ? "text-danger" : "text-success")}>

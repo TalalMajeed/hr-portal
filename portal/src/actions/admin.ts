@@ -1,5 +1,6 @@
 "use server";
 
+import { cleanPhone } from "@/lib/phone";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { db } from "@/lib/db";
 import { emailTemplates, jdTemplates, settings, users, type JdContent, type Role } from "@/lib/db/schema";
 import { assertUser, newToken } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { appUrl, sendTemplate } from "@/lib/email";
+import { appUrl, renderEmailHtml, sendTemplate } from "@/lib/email";
 import { deliverMail, isUndeliverable, mailProvider } from "@/lib/mailer";
 import { done, fail, lines, num, safe, str, type ActionState } from "@/lib/action-state";
 
@@ -39,7 +40,7 @@ export async function createUserAction(_: ActionState, fd: FormData): Promise<Ac
         name: parsed.data.name,
         email: parsed.data.email,
         role,
-        phone: str(fd, "phone"),
+        phone: cleanPhone(str(fd, "phone")) ?? "",
         designation: str(fd, "designation"),
         organisation: str(fd, "organisation") || (external ? "" : "Daanish University"),
         department: str(fd, "department"),
@@ -152,12 +153,10 @@ export async function sendTestEmailAction(_: ActionState, fd: FormData): Promise
     if (!parsed.success) return fail("Enter a valid email address.", { to: "Enter a valid email address." });
     const to = parsed.data;
     if (!mailProvider()) return fail("Email delivery is not set up on this server yet.");
-    if (isUndeliverable(to)) return fail("That address can't receive mail. Use a real inbox.", { to: "Use a real inbox." });
-    const result = await deliverMail(
-      to,
-      "DU Job Portal: test email",
-      `This is a test email from the DU Job Portal, sent by ${me.name} from Settings.\n\nIf you can read this, the portal can send email.\n\nDU Human Resources`,
-    );
+    if (mailProvider() !== "mailpit" && isUndeliverable(to)) return fail("That address can't receive mail. Use a real inbox.", { to: "Use a real inbox." });
+    const subject = "DU Job Portal: test email";
+    const body = `This is a test email from the DU Job Portal, sent by ${me.name} from Settings.\n\nIf you can read this, the portal can send email.\n\nDU Human Resources`;
+    const result = await deliverMail(to, subject, body, { html: renderEmailHtml(subject, body) });
     await audit(me.id, result.ok ? "email_test_sent" : "email_test_failed", "settings", null, result.ok ? to : `${to}: ${result.error}`);
     if (!result.ok) return fail(`The mail server didn't accept it: ${result.error}`);
     return done(`Sent to ${to}. Check the inbox, and the spam folder if it isn't there in a minute.`);
@@ -171,12 +170,21 @@ export async function saveSettingsAction(_: ActionState, fd: FormData): Promise<
     if (mb < 1 || mb > 4) return fail("The upload limit must be between 1 and 4 MB. Vercel accepts at most 4.5 MB per request.");
     const months = num(fd, "retention_months");
     if (months < 6 || months > 120) return fail("Keep data for between 6 and 120 months.");
-    const values = { max_upload_mb: String(mb), retention_months: String(months), from_address: str(fd, "from_address") || "careers@du.edu.pk" };
+    const ranks = [...new Set(lines(fd, "faculty_ranks").map((r) => r.slice(0, 60)))];
+    if (ranks.length === 0) return fail("Keep at least one faculty rank.", { faculty_ranks: "Enter at least one rank." });
+    if (ranks.length > 20) return fail("Keep the list to 20 ranks or fewer.", { faculty_ranks: "20 ranks at most." });
+    const values = {
+      max_upload_mb: String(mb),
+      retention_months: String(months),
+      from_address: str(fd, "from_address") || "careers@du.edu.pk",
+      faculty_ranks: ranks.join("\n"),
+    };
     for (const [key, value] of Object.entries(values)) {
       await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
     }
     await audit(me.id, "settings_saved", "settings", null, JSON.stringify(values));
     revalidatePath("/admin/settings");
+    revalidatePath("/admin/positions");
     return done("Settings saved.");
   });
 }

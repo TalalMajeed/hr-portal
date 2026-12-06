@@ -173,38 +173,38 @@ const pub = (title: string, journal: string, year: string, authors: string, auth
 const rubric = (faculty: boolean): RubricContent => ({
   shortlisting: faculty
     ? [
-        { key: "qualifications", label: "Qualifications", weight: 30, maxScore: 10, minScore: 5 },
-        { key: "experience", label: "Teaching and work experience", weight: 25, maxScore: 10, minScore: 4 },
-        { key: "research", label: "Research and publications", weight: 30, maxScore: 10, minScore: 4 },
-        { key: "fit", label: "Fit with the department", weight: 15, maxScore: 10, minScore: 0 },
+        { key: "qualifications", label: "Qualifications", weight: 30 },
+        { key: "experience", label: "Teaching and work experience", weight: 25 },
+        { key: "research", label: "Research and publications", weight: 30 },
+        { key: "fit", label: "Fit with the department", weight: 15 },
       ]
     : [
-        { key: "qualifications", label: "Qualifications", weight: 30, maxScore: 10, minScore: 5 },
-        { key: "experience", label: "Relevant experience", weight: 45, maxScore: 10, minScore: 5 },
-        { key: "fit", label: "Fit with the role", weight: 25, maxScore: 10, minScore: 0 },
+        { key: "qualifications", label: "Qualifications", weight: 30 },
+        { key: "experience", label: "Relevant experience", weight: 45 },
+        { key: "fit", label: "Fit with the role", weight: 25 },
       ],
   interview: faculty
     ? [
-        { key: "knowledge", label: "Subject knowledge", weight: 30, maxScore: 10, minScore: 5 },
-        { key: "teaching", label: "Teaching approach", weight: 25, maxScore: 10, minScore: 4 },
-        { key: "research_vision", label: "Research vision", weight: 25, maxScore: 10, minScore: 4 },
-        { key: "communication", label: "Communication", weight: 20, maxScore: 10, minScore: 4 },
+        { key: "knowledge", label: "Subject knowledge", weight: 30 },
+        { key: "teaching", label: "Teaching approach", weight: 25 },
+        { key: "research_vision", label: "Research vision", weight: 25 },
+        { key: "communication", label: "Communication", weight: 20 },
       ]
     : [
-        { key: "knowledge", label: "Professional knowledge", weight: 35, maxScore: 10, minScore: 5 },
-        { key: "leadership", label: "Leadership", weight: 25, maxScore: 10, minScore: 4 },
-        { key: "judgement", label: "Judgement and problem solving", weight: 25, maxScore: 10, minScore: 4 },
-        { key: "communication", label: "Communication", weight: 15, maxScore: 10, minScore: 4 },
+        { key: "knowledge", label: "Professional knowledge", weight: 35 },
+        { key: "leadership", label: "Leadership", weight: 25 },
+        { key: "judgement", label: "Judgement and problem solving", weight: 25 },
+        { key: "communication", label: "Communication", weight: 15 },
       ],
   talk: [
-    { key: "content", label: "Content and depth", weight: 40, maxScore: 10, minScore: 5 },
-    { key: "delivery", label: "Delivery and clarity", weight: 30, maxScore: 10, minScore: 4 },
-    { key: "qa", label: "Handling questions", weight: 30, maxScore: 10, minScore: 4 },
+    { key: "content", label: "Content and depth", weight: 40 },
+    { key: "delivery", label: "Delivery and clarity", weight: 30 },
+    { key: "qa", label: "Handling questions", weight: 30 },
   ],
   second_round: [
-    { key: "plan", label: "Quality of the plan", weight: 50, maxScore: 10, minScore: 5 },
-    { key: "presentation", label: "Presentation", weight: 25, maxScore: 10, minScore: 4 },
-    { key: "qa", label: "Handling questions", weight: 25, maxScore: 10, minScore: 4 },
+    { key: "plan", label: "Quality of the plan", weight: 50 },
+    { key: "presentation", label: "Presentation", weight: 25 },
+    { key: "qa", label: "Handling questions", weight: 25 },
   ],
 });
 
@@ -304,7 +304,7 @@ async function position(p: PositionSeed, actors: { hr: number; ed: number }) {
     await db.insert(adverts)
       .values({
         positionId: row.id,
-        body: `Daanish University invites applications for the post of ${p.title} (${p.department}, ${p.grade}).\n\n${jd.summary}\n\nDuties include: ${jd.duties.slice(0, 3).join("; ")}.\n\nRequired: ${jd.requiredQualifications.join("; ")}. ${jd.experience}\n\nApply online at careers.du.edu.pk before the closing date.`,
+        body: `Daanish University invites applications for the post of ${p.title} (${p.department}).\n\n${jd.summary}\n\nDuties include: ${jd.duties.slice(0, 3).join("; ")}.\n\nRequired: ${jd.requiredQualifications.join("; ")}. ${jd.experience}\n\nApply online at careers.du.edu.pk before the closing date.`,
         status: p.advert.status,
         publishedAt: p.advert.status === "draft" ? null : daysAgo(p.advert.publishedDaysAgo),
         closingAt: daysAhead(p.advert.closingDays, 23),

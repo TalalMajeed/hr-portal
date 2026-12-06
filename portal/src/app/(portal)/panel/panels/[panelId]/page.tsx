@@ -11,7 +11,8 @@ import { getDoc } from "@/lib/positions";
 import { scoreSheet } from "@/lib/evaluations";
 import { ROUND_LABELS } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
-import { declareConflictAction, saveAvailabilityAction } from "@/actions/panels";
+import { SCORE_MAX } from "@/lib/scoring";
+import { declareConflictAction, respondTimeAction, saveAvailabilityAction } from "@/actions/panels";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
@@ -22,6 +23,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { EventStatusBadge } from "@/components/ui/status-badge";
 import { InviteResponse } from "@/components/panels/invite-response";
 import { ConsensusForm } from "@/components/evaluations/consensus-form";
+import { PanelThread } from "@/components/panels/panel-thread";
+import { CalendarCheck, CalendarClock, CalendarPlus } from "lucide-react";
 
 export const metadata: Metadata = { title: "Panel" };
 
@@ -62,6 +65,7 @@ export default async function PanelPage({ params }: PageProps<"/panel/panels/[pa
   const tor = await getDoc(position.id, "tor_committee");
   const items = (await getDoc(position.id, "rubric"))?.[panel.round] ?? [];
   const slots = (await db.select().from(panelSlots).where(eq(panelSlots.panelId, panel.id)).orderBy(asc(panelSlots.startsAt)));
+  const finalSlot = slots.find((s) => s.id === panel.finalSlotId);
   const myMarks = slots.length
     ? (await db.select().from(panelAvailability).where(and(eq(panelAvailability.userId, user.id), inArray(panelAvailability.slotId, slots.map((s) => s.id)))))
     : [];
@@ -89,6 +93,61 @@ export default async function PanelPage({ params }: PageProps<"/panel/panels/[pa
     <>
       {header}
       <div className="grid gap-6">
+        {finalSlot && (
+          <Card>
+            <span id="meeting-time" className="block scroll-mt-20" />
+            <CardHeader
+              icon={<CalendarCheck />}
+              title="Meeting time"
+              description="HR picked this time from the poll. Please confirm, or tell HR if you can't make it."
+              actions={
+                <Badge tone={member.timeStatus === "confirmed" ? "success" : member.timeStatus === "declined" ? "danger" : "warning"}>
+                  {member.timeStatus === "confirmed" ? "You confirmed" : member.timeStatus === "declined" ? "You can't make it" : "Waiting for you"}
+                </Badge>
+              }
+            />
+            <CardBody className="grid gap-4">
+              <div>
+                <p className="text-lg font-semibold text-ink">{formatDateTime(finalSlot.startsAt)} PKT</p>
+                <p className="text-base text-muted">{finalSlot.durationMin} minutes</p>
+                {member.timeNote && <p className="mt-1 text-base">Your note: {member.timeNote}</p>}
+              </div>
+              <div className="flex flex-wrap items-start gap-2">
+                {member.timeStatus !== "confirmed" && (
+                  <ActionForm action={respondTimeAction}>
+                    <input type="hidden" name="panelId" value={panel.id} />
+                    <input type="hidden" name="response" value="confirm" />
+                    <SubmitButton size="sm" pendingText="Confirming…">
+                      I can attend
+                    </SubmitButton>
+                  </ActionForm>
+                )}
+                <ButtonLink href={`/api/panels/${panel.id}/ics`} size="sm" variant="secondary">
+                  <CalendarPlus aria-hidden /> Add to my calendar
+                </ButtonLink>
+              </div>
+              {member.timeStatus !== "declined" && (
+                <details>
+                  <summary className="cursor-pointer text-base font-semibold text-teal">I can&apos;t make this time</summary>
+                  <ActionForm action={respondTimeAction} className="mt-3 grid gap-3 sm:max-w-md">
+                    <input type="hidden" name="panelId" value={panel.id} />
+                    <input type="hidden" name="response" value="decline" />
+                    <Field label="Why, or a time that works" htmlFor="time-note" required>
+                      <Input id="time-note" name="note" required maxLength={500} placeholder="For example: Teaching until 2 pm; any time after 3 pm works" />
+                    </Field>
+                    <p className="text-sm text-muted">This goes to HR and the panel on the messages thread below.</p>
+                    <div>
+                      <SubmitButton size="sm" variant="secondary" pendingText="Sending…">
+                        Tell HR
+                      </SubmitButton>
+                    </div>
+                  </ActionForm>
+                </details>
+              )}
+            </CardBody>
+          </Card>
+        )}
+
         <Card>
           <CardHeader title="Candidates" description="Declare any conflict of interest before you open a candidate's file." />
           <CardBody className="p-0 sm:p-0">
@@ -168,9 +227,18 @@ export default async function PanelPage({ params }: PageProps<"/panel/panels/[pa
         </Card>
 
         <Card>
-          <CardHeader title="Your availability" description="Tick every slot you can attend. Times are Pakistan time (PKT)." />
+          <span id="availability" className="block scroll-mt-20" />
+          <CardHeader
+            icon={<CalendarClock />}
+            title="Your availability"
+            description={finalSlot ? "The poll is closed: HR has set the meeting time above." : "Tick every slot you can attend. Times are Pakistan time (PKT)."}
+          />
           <CardBody>
-            {slots.length === 0 ? (
+            {finalSlot ? (
+              <p className="text-base text-muted">
+                You marked {myMarks.filter((m) => m.available).length} of {slots.length} slot{slots.length === 1 ? "" : "s"} as possible.
+              </p>
+            ) : slots.length === 0 ? (
               <p className="text-muted">HR hasn&apos;t offered any slots yet.</p>
             ) : (
               <ActionForm action={saveAvailabilityAction} className="grid gap-3">
@@ -197,6 +265,8 @@ export default async function PanelPage({ params }: PageProps<"/panel/panels/[pa
           </CardBody>
         </Card>
 
+        <PanelThread panelId={panel.id} viewerId={user.id} anchor="messages" />
+
         <Card>
           <CardHeader title="Terms of reference" />
           <CardBody>
@@ -217,7 +287,7 @@ export default async function PanelPage({ params }: PageProps<"/panel/panels/[pa
                   <li key={i.key} className="flex flex-wrap justify-between gap-2 rounded-lg bg-off px-3 py-2">
                     <span className="font-medium">{i.label}</span>
                     <span className="text-base text-muted">
-                      weight {i.weight}% · out of {i.maxScore} · minimum {i.minScore}
+                      weight {i.weight}% · out of {SCORE_MAX}
                     </span>
                   </li>
                 ))}

@@ -5,6 +5,7 @@ import {
   positionDocs,
   positionEvents,
   positions,
+  settings,
   type CriteriaContent,
   type DocKind,
   type JdContent,
@@ -13,6 +14,7 @@ import {
   type TorContent,
 } from "@/lib/db/schema";
 import { audit } from "@/lib/audit";
+import { FACULTY_RANKS } from "@/lib/constants";
 
 type DocMap = {
   tor_position: TorContent;
@@ -21,6 +23,13 @@ type DocMap = {
   criteria: CriteriaContent;
   rubric: RubricContent;
 };
+
+/** The faculty ranks HR picks from, kept by the super admin in Settings. One rank per line. */
+export async function facultyRanks() {
+  const row = (await db.select().from(settings).where(eq(settings.key, "faculty_ranks")))[0];
+  const list = (row?.value ?? "").split("\n").map((r) => r.trim()).filter(Boolean);
+  return list.length ? [...new Set(list)] : FACULTY_RANKS;
+}
 
 export const EMPTY_RUBRIC: RubricContent = { shortlisting: [], interview: [], talk: [], second_round: [] };
 

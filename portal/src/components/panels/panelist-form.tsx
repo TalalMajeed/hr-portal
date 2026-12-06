@@ -1,3 +1,4 @@
+import { PhoneInput } from "@/components/ui/formatted-input";
 import { Building2, Globe } from "lucide-react";
 import type { users } from "@/lib/db/schema";
 import { savePanelistAction } from "@/actions/panels";
@@ -39,7 +40,7 @@ export function PanelistForm({ person }: { person?: typeof users.$inferSelect })
             <Input placeholder="For example: NUST" id={`${key}-org`} name="organisation" defaultValue={p?.organisation} />
           </Field>
           <Field label="Phone" htmlFor={`${key}-phone`}>
-            <Input placeholder="+92 300 1234567" id={`${key}-phone`} name="phone" type="tel" defaultValue={p?.phone} />
+            <PhoneInput placeholder="+92 300 1234567" id={`${key}-phone`} name="phone" defaultValue={p?.phone} />
           </Field>
           <Field label="Discipline" htmlFor={`${key}-discipline`} hint="Helps you pick the right people for a panel">
             <Input placeholder="For example: Mathematics" id={`${key}-discipline`} name="discipline" defaultValue={p?.discipline} />
