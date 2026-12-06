@@ -98,7 +98,7 @@ export default async function EvaluationsPage({ params }: PageProps<"/admin/posi
                   </THead>
                   <tbody>
                     {sheet.rows.map((r) => (
-                      <TR key={r.app.id}>
+                      <TR key={r.app.id} href={`/admin/applications/${r.app.id}`}>
                         <TD className="text-right font-semibold tabular-nums">{r.rank ?? "-"}</TD>
                         <TD className="min-w-44">
                           <Link href={`/admin/applications/${r.app.id}`} className="font-semibold">

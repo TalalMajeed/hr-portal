@@ -112,7 +112,7 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
           </THead>
           <tbody>
             {rows.map(({ p, advertStatus, closingAt, apps }) => (
-              <TR key={p.id}>
+              <TR key={p.id} href={`/admin/positions/${p.id}`}>
                 <TD className="min-w-64">
                   <Link href={`/admin/positions/${p.id}`} className="font-semibold no-underline hover:underline">
                     {p.title}

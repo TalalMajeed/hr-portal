@@ -271,7 +271,7 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
               </THead>
               <tbody>
                 {filtered.map((r) => (
-                  <TR key={r.app.id}>
+                  <TR key={r.app.id} href={`/admin/applications/${r.app.id}`}>
                     <TD>
                       <input type="checkbox" name="ids" value={r.app.id} aria-label={`Select ${r.candidate.name}`} className="mt-1 size-[18px] cursor-pointer accent-teal" />
                     </TD>

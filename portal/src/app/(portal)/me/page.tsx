@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { maxUploadBytes } from "@/lib/uploads";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
@@ -25,6 +26,7 @@ import { InvitationCard } from "@/components/candidate/invitation-card";
 import { OfferCard } from "@/components/candidate/offer-card";
 import { TodoItem, TodoList } from "@/components/dashboard/role-todo";
 import { ProfileChecklist } from "@/components/candidate/profile-checklist";
+import { ClickableRow } from "@/components/ui/clickable-row";
 import { Notice } from "@/components/ui/notice";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -234,9 +236,11 @@ export default async function CandidateDashboard() {
           ) : (
             <ul className="divide-y divide-hairline">
               {drafts.map(({ app, position, advert }) => (
-                <li key={app.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+                <ClickableRow as="li" href={`/me/apply/${position.code}`} key={app.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4 transition-colors hover:bg-off/60">
                   <div className="min-w-0">
-                    <p className="font-medium text-ink">{position.title}</p>
+                    <Link href={`/me/apply/${position.code}`} className="font-medium text-ink no-underline hover:underline">
+                      {position.title}
+                    </Link>
                     <p className="text-sm text-muted">
                       {position.department} · started {formatShortDate(app.createdAt)} · not submitted yet
                       {advert ? ` · closes ${formatDate(advert.closingAt)} (${relativeDays(advert.closingAt)})` : ""}
@@ -254,7 +258,7 @@ export default async function CandidateDashboard() {
                       Continue
                     </ButtonLink>
                   </div>
-                </li>
+                </ClickableRow>
               ))}
               {lapsed.map(({ app, position, advert }) => (
                 <li key={app.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
@@ -269,23 +273,20 @@ export default async function CandidateDashboard() {
                 </li>
               ))}
               {submitted.map(({ app, position }) => (
-                <li key={app.id} className="px-5 py-4">
+                <ClickableRow as="li" href={`/me/applications/${app.id}`} key={app.id} className="px-5 py-4 transition-colors hover:bg-off/60">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-medium text-ink">{position.title}</p>
+                      <Link href={`/me/applications/${app.id}`} className="font-medium text-ink no-underline hover:underline">
+                        {position.title}
+                      </Link>
                       <p className="text-sm text-muted">
                         {position.department} · {app.appNo} · submitted {formatShortDate(app.submittedAt)}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <ApplicationStatusBadge status={app.status} />
-                      <ButtonLink href={`/me/applications/${app.id}`} size="sm" variant="secondary">
-                        View
-                      </ButtonLink>
-                    </div>
+                    <ApplicationStatusBadge status={app.status} />
                   </div>
                   <Steps status={app.status} />
-                </li>
+                </ClickableRow>
               ))}
             </ul>
           )}

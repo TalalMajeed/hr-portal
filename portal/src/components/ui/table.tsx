@@ -1,6 +1,7 @@
 import type { ReactNode, ComponentProps } from "react";
 import { cn } from "./cn";
 import { HeaderText } from "./card";
+import { ClickableRow } from "./clickable-row";
 
 /** Scrolls sideways on narrow screens instead of squashing columns. */
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
@@ -65,8 +66,16 @@ export function TH({ children, className, ...props }: ComponentProps<"th">) {
   );
 }
 
-export function TR({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={cn("border-b border-hairline transition-colors last:border-b-0 hover:bg-off/60", className)}>{children}</tr>;
+/** A table row. With `href`, the whole row opens that page on click (see ClickableRow). */
+export function TR({ children, className, href }: { children: ReactNode; className?: string; href?: string }) {
+  const cls = cn("border-b border-hairline transition-colors last:border-b-0 hover:bg-off/60", className);
+  return href ? (
+    <ClickableRow href={href} className={cls}>
+      {children}
+    </ClickableRow>
+  ) : (
+    <tr className={cls}>{children}</tr>
+  );
 }
 
 export function TD({ children, className, ...props }: ComponentProps<"td">) {
