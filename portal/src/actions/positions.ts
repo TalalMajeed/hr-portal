@@ -22,6 +22,7 @@ import { sendEmail } from "@/lib/email";
 import { EMPTY_JD, EMPTY_RUBRIC, getDoc, getPosition, nextPositionCode, saveDoc, setStage } from "@/lib/positions";
 import { done, fail, lines, num, safe, str, type ActionState } from "@/lib/action-state";
 import { STAFF_ROLES } from "@/lib/constants";
+import { approvalsRequired } from "@/lib/workflow";
 
 async function load(user: SessionUser, id: number) {
   const p = await getPosition(id);
@@ -120,7 +121,10 @@ export async function approvalStepAction(_: ActionState, fd: FormData): Promise<
     let next = p.approvalStatus;
     let action = step;
 
-    if (step === "submit" && ["draft", "returned"].includes(p.approvalStatus)) {
+    if (step === "submit" && ["draft", "returned"].includes(p.approvalStatus) && !(await approvalsRequired())) {
+      next = "approved";
+      action = "approved";
+    } else if (step === "submit" && ["draft", "returned"].includes(p.approvalStatus)) {
       const jd = await getDoc(p.id, "jd");
       if (!jd?.duties.length || !jd.requiredQualifications.length) return fail("Add duties and required qualifications to the job description before sending it for approval.");
       next = "hr_review";
@@ -148,7 +152,7 @@ export async function approvalStepAction(_: ActionState, fd: FormData): Promise<
     revalidatePath(`/admin/positions/${p.id}`, "layout");
     revalidatePath("/admin/approvals");
     return done(
-      { submitted: "Sent to HR for review.", hr_reviewed: "Sent to the ED for approval.", ed_approved: "Position approved.", returned: "Returned with your comment." }[action] ?? "Saved.",
+      { submitted: "Sent to HR for review.", hr_reviewed: "Sent to the ED for approval.", ed_approved: "Position approved.", approved: "Ready to advertise.", returned: "Returned with your comment." }[action] ?? "Saved.",
     );
   });
 }

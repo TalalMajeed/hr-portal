@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { MessagesSquare, Plus, Presentation, Repeat2, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { db } from "@/lib/db";
+import { approvalsRequired } from "@/lib/workflow";
 import { panels, type PanelRound } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
@@ -68,7 +69,7 @@ export default async function PanelsPage({ params }: PageProps<"/admin/positions
 
   return (
     <div className="grid gap-6">
-      {!position.shortlistApproved && (
+      {!position.shortlistApproved && (await approvalsRequired()) && (
         <Notice tone="warning" title="The shortlist isn't approved yet">
           You can build the panel now, but candidates should only be scheduled after the ED approves the shortlist.
         </Notice>

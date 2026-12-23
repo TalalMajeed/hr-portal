@@ -299,7 +299,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         key: `draft-${p.id}`,
         tone: p.approvalStatus === "returned" ? "danger" : "neutral",
         icon: <FilePen />,
-        title: `${p.approvalStatus === "returned" ? "Returned for changes" : "Finish and send for approval"}: ${p.title}`,
+        title: `${p.approvalStatus === "returned" ? "Returned for changes" : "Finish"}: ${p.title}`,
         meta: p.code,
         action: (
           <ButtonLink href={`/admin/positions/${p.id}`} size="sm">

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireReadyCandidate } from "@/lib/candidate";
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -26,7 +26,7 @@ import { OfferCard } from "@/components/candidate/offer-card";
 export const metadata: Metadata = { title: "My application" };
 
 export default async function MyApplicationPage({ params, searchParams }: PageProps<"/me/applications/[id]">) {
-  const user = await requireReadyCandidate();
+  const user = await requireUser(["candidate"]);
   const { id } = await params;
   const sp = await searchParams;
   const row = (await db

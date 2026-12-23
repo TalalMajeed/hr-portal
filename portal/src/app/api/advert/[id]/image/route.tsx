@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { adverts, positions } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
 import { canManagePosition } from "@/lib/access";
-import { formatDate } from "@/lib/format";
+import { closingDate, isRolling } from "@/lib/closing";
 
 /** B5: a 1200 by 1200 image of the ad for LinkedIn and social media. Public once published. */
 export async function GET(request: Request, ctx: RouteContext<"/api/advert/[id]/image">) {
@@ -36,8 +36,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/advert/[id]/
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#005c5c", color: "#ffffff", padding: "40px 72px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 30 }}>Apply online by</div>
-            <div style={{ fontSize: 44, fontWeight: 700 }}>{formatDate(ad.closingAt)}</div>
+            <div style={{ fontSize: 30 }}>{isRolling(ad.closingAt) ? "Apply online" : "Apply online by"}</div>
+            <div style={{ fontSize: 44, fontWeight: 700 }}>{closingDate(ad.closingAt)}</div>
           </div>
           <div style={{ fontSize: 34 }}>careers.du.edu.pk</div>
         </div>

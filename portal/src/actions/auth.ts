@@ -1,6 +1,5 @@
 "use server";
 
-import { cleanPhone } from "@/lib/phone";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
@@ -20,7 +19,7 @@ import {
 } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { appUrl, mailConfigured, sendTemplate } from "@/lib/email";
-import { ROLE_HOME, STAFF_ROLES } from "@/lib/constants";
+import { ROLE_HOME, STAFF_ROLES, TIMEZONES } from "@/lib/constants";
 import { done, fail, str, type ActionState } from "@/lib/action-state";
 import { safeNext, withNext } from "@/lib/return-to";
 
@@ -71,7 +70,6 @@ export async function verifySecondFactorAction(_: ActionState, fd: FormData): Pr
 const registerSchema = z.object({
   name: z.string().min(2, "Enter your full name."),
   email: z.email("Enter a valid email address."),
-  phone: z.string().refine((v) => !!cleanPhone(v), "Enter a mobile number with country code, such as +92 300 1234567.").transform((v) => cleanPhone(v)!),
   password: z.string().min(8, "Use at least 8 characters."),
 });
 
@@ -79,7 +77,6 @@ export async function registerAction(_: ActionState, fd: FormData): Promise<Acti
   const parsed = registerSchema.safeParse({
     name: str(fd, "name"),
     email: str(fd, "email").toLowerCase(),
-    phone: str(fd, "phone"),
     password: str(fd, "password"),
   });
   if (!parsed.success) {
@@ -87,19 +84,18 @@ export async function registerAction(_: ActionState, fd: FormData): Promise<Acti
     return fail("Check the highlighted fields.", fieldErrors);
   }
   if (str(fd, "password") !== str(fd, "confirm")) return fail("The passwords don't match.", { confirm: "The passwords don't match." });
-  const { name, email, phone, password } = parsed.data;
+  const { name, email, password } = parsed.data;
   if ((await db.select().from(users).where(eq(users.email, email)))[0]) {
     return fail("An account with this email already exists. Sign in or reset your password.");
   }
   const verifyToken = newToken();
   const user = (await db
     .insert(users)
-    .values({ name, email, phone, role: "candidate", passwordHash: hashPassword(password), verifyToken })
+    .values({ name, email, role: "candidate", passwordHash: hashPassword(password), verifyToken })
     .returning()
     )[0];
-  await db.insert(candidateProfiles)
-    .values({ userId: user.id, country: str(fd, "country") || "Pakistan", timezone: str(fd, "timezone") || "Asia/Karachi" })
-    ;
+  const timezone = str(fd, "timezone");
+  await db.insert(candidateProfiles).values({ userId: user.id, timezone: TIMEZONES.some((t) => t.value === timezone) ? timezone : "Asia/Karachi" });
   const next = str(fd, "next");
   await sendTemplate("verify_email", { email, userId: user.id }, { name, link: appUrl(withNext(`/verify?token=${verifyToken}`, next)) });
   await audit(user.id, "registered", "user", user.id);

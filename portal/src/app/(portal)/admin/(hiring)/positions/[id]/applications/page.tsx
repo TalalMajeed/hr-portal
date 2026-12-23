@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
-import { FileCheck2, Inbox, ListChecks, ListFilter, Search, SlidersHorizontal, Star, UserPlus, UserRoundCheck, UserRoundX, Users } from "lucide-react";
+import { FileCheck2, FileText, Inbox, ListChecks, ListFilter, Search, SlidersHorizontal, Star, UserPlus, UserRoundCheck, UserRoundX, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { applications, reviewAssignments, users, type ListStatus } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -25,9 +25,19 @@ import { Badge } from "@/components/ui/badge";
 import { ApplicationStatusBadge, EligibilityBadge, ListStatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SelectAll } from "@/components/shortlisting/select-all";
+import { approvalsRequired } from "@/lib/workflow";
+import { ShortlistConfirm } from "@/components/shortlisting/shortlist-confirm";
 import { ShortlistApproval } from "@/components/shortlisting/shortlist-approval";
 
 export const metadata: Metadata = { title: "Applications" };
+
+const MOVE_LABELS: Record<ListStatus, string> = {
+  short: "Shortlist",
+  reserve: "Reserve list",
+  long: "Long list",
+  not_shortlisted: "Not shortlisted",
+  pending: "Back to not screened",
+};
 
 const SORTS = {
   submitted_desc: "Newest first",
@@ -90,6 +100,7 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
       candidate,
       level: highestLevel(edu),
       years: experienceYears(exp),
+      cv: snap?.documents.find((d) => d.kind === "cv"),
       eligible: isEligible(app),
       assigned: mine.length,
       reviewed: totals.length,
@@ -98,6 +109,12 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
       duplicate: !!app.duplicateOfId || duplicateTargets.has(app.id),
     };
   });
+
+  const approvals = await approvalsRequired();
+  const toTell = enriched.filter((r) => r.app.listStatus === "short" && ["applied", "under_review"].includes(r.app.status)).length;
+  // Only applications from before the short form, or from an agency, carry a full profile and a criteria check.
+  const hasBackground = enriched.some((r) => r.level || r.years);
+  const hasCriteria = enriched.some((r) => r.app.eligibility?.items.length);
 
   // D8 summary sheet
   const summary = {
@@ -154,10 +171,10 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
         <Stat icon={<Star />} tone="success" label="Shortlisted" value={summary.shortlisted} hint={`${summary.reserve} on the reserve list`} />
       </StatGrid>
 
-      <ShortlistApproval positionId={position.id} shortCount={summary.shortlisted} user={user} />
+      {approvals ? <ShortlistApproval positionId={position.id} shortCount={summary.shortlisted} user={user} /> : <ShortlistConfirm positionId={position.id} toTell={toTell} />}
 
       <form method="get" action={base} className="rounded-xl border border-line bg-white p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+        <div className={`grid gap-3 sm:grid-cols-2 ${hasCriteria ? "lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" : "lg:grid-cols-[2fr_1fr_1fr_auto]"}`}>
           <Input id="q" name="q" type="search" defaultValue={one(sp.q)} placeholder="Search name, email or number" aria-label="Search" />
           <Select id="list" name="list" defaultValue={f.list} aria-label="List">
             <option value="">Any list</option>
@@ -167,11 +184,13 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
               </option>
             ))}
           </Select>
-          <Select id="elig" name="elig" defaultValue={f.elig} aria-label="Eligibility">
-            <option value="">Any eligibility</option>
-            <option value="met">Meets criteria</option>
-            <option value="not_met">Does not meet criteria</option>
-          </Select>
+          {hasCriteria && (
+            <Select id="elig" name="elig" defaultValue={f.elig} aria-label="Eligibility">
+              <option value="">Any eligibility</option>
+              <option value="met">Meets criteria</option>
+              <option value="not_met">Does not meet criteria</option>
+            </Select>
+          )}
           <Select id="sort" name="sort" defaultValue={f.sort} aria-label="Sort by">
             {Object.entries(SORTS).map(([k, v]) => (
               <option key={k} value={k}>
@@ -254,7 +273,7 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
             <TableCard
               icon={<Users />}
               title="Applications"
-              description={`Showing ${filtered.length} of ${enriched.length}. Tick applications, then move them to a list or assign reviewers below.`}
+              description={`Showing ${filtered.length} of ${enriched.length}. Tick applications, then sort them below.`}
               minWidth={720}
             >
               <THead>
@@ -263,8 +282,9 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                     <SelectAll />
                   </TH>
                   <TH>Candidate</TH>
-                  <TH>Background</TH>
-                  <TH>Eligibility</TH>
+                  <TH>CV</TH>
+                  {hasBackground && <TH>Background</TH>}
+                  {hasCriteria && <TH>Eligibility</TH>}
                   <TH>List and status</TH>
                   <TH className="text-right">Reviews</TH>
                 </tr>
@@ -278,22 +298,35 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                     <TD>
                       <Link href={`/admin/applications/${r.app.id}`} className="font-semibold">
                         {r.candidate.name}
-                      </Link>
+                      </Link>{" "}
+                      {r.duplicate && <Badge tone="warning">Possible duplicate</Badge>}
                       <p className="text-sm text-muted">
                         <span className="whitespace-nowrap">{r.app.appNo}</span> · <span className="whitespace-nowrap">{formatShortDate(r.app.submittedAt)}</span>
                       </p>
                     </TD>
                     <TD>
-                      {r.level ? degreeLabel(String(r.level)) : <span className="text-muted">No degree entered</span>}
-                      <p className="whitespace-nowrap text-sm text-muted tabular-nums">{r.years.toFixed(1)} years of experience</p>
+                      {r.cv ? (
+                        <a href={`/api/files/${r.cv.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium">
+                          <FileText className="size-4" aria-hidden /> Open CV
+                        </a>
+                      ) : (
+                        <span className="text-muted">None</span>
+                      )}
                     </TD>
-                    <TD>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <EligibilityBadge passed={r.eligible} overridden={!!r.app.eligibilityOverride} />
-                        {r.duplicate && <Badge tone="warning">Possible duplicate</Badge>}
-                      </div>
-                      <p className="mt-1 text-sm capitalize text-muted">{r.app.source}</p>
-                    </TD>
+                    {hasBackground && (
+                      <TD>
+                        {r.level ? degreeLabel(String(r.level)) : <span className="text-muted">No degree entered</span>}
+                        <p className="whitespace-nowrap text-sm text-muted tabular-nums">{r.years.toFixed(1)} years of experience</p>
+                      </TD>
+                    )}
+                    {hasCriteria && (
+                      <TD>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <EligibilityBadge passed={r.eligible} overridden={!!r.app.eligibilityOverride} />
+                          </div>
+                        <p className="mt-1 text-sm capitalize text-muted">{r.app.source}</p>
+                      </TD>
+                    )}
                     <TD>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <ListStatusBadge status={r.app.listStatus} />
@@ -316,29 +349,26 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
             </TableCard>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader icon={<ListChecks />} title="Move ticked applications to a list" description="Long list, shortlist, reserve list or not shortlisted." />
-              <CardBody className="grid gap-3">
-                <Field label="List" htmlFor="listStatus">
-                  <Select id="listStatus" name="listStatus" defaultValue="long">
-                    {(["long", "short", "reserve", "not_shortlisted", "pending"] as ListStatus[]).map((k) => (
-                      <option key={k} value={k}>
-                        {LIST_STATUS[k].label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Reason" htmlFor="reason" hint="Required for not shortlisted. HR only; candidates never see it.">
-                  <Input placeholder="Say why, briefly" id="reason" name="reason" />
-                </Field>
-                <div>
-                  <SubmitButton name="intent" value="list" pendingText="Moving…">
-                    Move applications
+          <Card>
+            <CardHeader icon={<ListChecks />} title="Sort the ticked applications" description="No email goes out at this step." />
+            <CardBody className="grid gap-3">
+              <Field label="Reason" htmlFor="reason" hint={approvals ? "Required for not shortlisted. HR only; candidates never see it." : "Optional. HR only; candidates never see it."}>
+                <Input placeholder="Say why, briefly" id="reason" name="reason" />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                {(["short", "reserve", "long", "not_shortlisted", "pending"] as ListStatus[]).map((k) => (
+                  <SubmitButton key={k} name="listStatus" value={k} variant={k === "short" ? "primary" : "secondary"} pendingText="Moving…">
+                    {MOVE_LABELS[k]}
                   </SubmitButton>
-                </div>
-              </CardBody>
-            </Card>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+          <details className="group">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1 text-base font-medium text-teal hover:bg-tint [&::-webkit-details-marker]:hidden">
+              <UserRoundCheck className="size-4" aria-hidden /> Ask a reviewer to score them (optional)
+            </summary>
+            <div className="mt-3">
             <Card>
               <CardHeader icon={<UserRoundCheck />} title="Assign ticked applications to reviewers" description="Each reviewer scores against the shortlisting rubric." />
               <CardBody className="grid gap-3">
@@ -365,7 +395,8 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                 </div>
               </CardBody>
             </Card>
-          </div>
+            </div>
+          </details>
         </ActionForm>
       )}
 

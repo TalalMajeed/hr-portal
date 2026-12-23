@@ -4,7 +4,8 @@ import { Briefcase, CheckCircle2, Clock, Copy, Star, Upload, UserPlus, Users } f
 import { db } from "@/lib/db";
 import { adverts, applications, positions, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
-import { formatDate, formatShortDate, relativeDays } from "@/lib/format";
+import { closingText } from "@/lib/closing";
+import { formatShortDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -64,7 +65,7 @@ export default async function AgencyHome() {
                       <Badge tone={p.type === "faculty" ? "teal" : "sand"}>{p.type === "faculty" ? "Faculty" : "Administrative"}</Badge>
                     </div>
                     <p className="mt-0.5 text-sm text-muted">
-                      {p.code} · {p.department} · closes {formatDate(a.closingAt)} ({relativeDays(a.closingAt)}) · {countFor(p.id)} uploaded by you
+                      {p.code} · {p.department} · {closingText(a.closingAt)} · {countFor(p.id)} uploaded by you
                     </p>
                   </div>
                   <ButtonLink href={`/agency/${p.id}`} size="sm">

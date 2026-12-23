@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { BoardPack } from "@/lib/board";
 import { APPLICATION_STATUS, LIST_STATUS, RECOMMENDATION_LABELS, ROUND_LABELS } from "@/lib/constants";
-import { formatDate, formatDateTime, formatShortDate, round1 } from "@/lib/format";
+import { closingText } from "@/lib/closing";
+import { formatDate, formatShortDate, round1 } from "@/lib/format";
 import type { PanelRound, Recommendation } from "@/lib/db/schema";
 
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -68,7 +69,7 @@ export function BoardPackView({ pack }: { pack: BoardPack }) {
         {advert ? (
           <>
             <p>
-              Published {advert.publishedAt ? formatDate(advert.publishedAt) : "not yet"}, closing {formatDateTime(advert.closingAt)} PKT.
+              Published {advert.publishedAt ? formatDate(advert.publishedAt) : "not yet"}, {closingText(advert.closingAt)}.
             </p>
             {pack.runs.length > 0 && <p className="mt-1">Ran in: {pack.runs.map((r) => `${r.channel} (${formatShortDate(r.runDate)})`).join("; ")}.</p>}
             <details className="mt-3 print:open">

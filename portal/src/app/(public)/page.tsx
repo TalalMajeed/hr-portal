@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { adverts, positions } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
-import { DEPARTMENTS, ROLE_HOME } from "@/lib/constants";
+import { ROLE_HOME } from "@/lib/constants";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -34,6 +34,16 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   if (type === "faculty" || type === "administrative") where.push(eq(positions.type, type));
   if (closes === "7" || closes === "30") where.push(lte(adverts.closingAt, new Date(now.getTime() + Number(closes) * 86_400_000).toISOString()));
   const filtered = !!(q || dept || type || closes);
+
+  // Only areas that have an open post, so no choice leads to an empty list.
+  const areas = (
+    await db
+      .selectDistinct({ name: positions.department })
+      .from(adverts)
+      .innerJoin(positions, eq(positions.id, adverts.positionId))
+      .where(and(eq(adverts.status, "published"), gt(adverts.closingAt, now.toISOString())))
+      .orderBy(asc(positions.department))
+  ).map((r) => r.name);
 
   const total =
     (
@@ -124,12 +134,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             <Field label="Search" htmlFor="q">
               <Input id="q" name="q" type="search" placeholder="Title or subject" defaultValue={q} />
             </Field>
-            <Field label="Department" htmlFor="dept">
+            <Field label="Area" htmlFor="dept">
               <Select id="dept" name="dept" defaultValue={dept}>
-                <option value="">All departments</option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.name} value={d.name}>
-                    {d.name}
+                <option value="">All areas</option>
+                {areas.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </Select>
@@ -183,7 +193,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                   ) : undefined
                 }
               >
-                {filtered ? "Try another department or a wider closing date." : "New positions are posted here first. Check back soon."}
+                {filtered ? "Try another area or a wider closing date." : "New positions are posted here first. Check back soon."}
               </EmptyState>
             </div>
           ) : (

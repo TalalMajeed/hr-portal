@@ -10,7 +10,7 @@ import { assertUser, newToken } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { appUrl, renderEmailHtml, sendTemplate } from "@/lib/email";
 import { deliverMail, isUndeliverable, mailProvider } from "@/lib/mailer";
-import { done, fail, lines, num, safe, str, type ActionState } from "@/lib/action-state";
+import { bool, done, fail, lines, num, safe, str, type ActionState } from "@/lib/action-state";
 
 const ASSIGNABLE: Record<"super_admin" | "hr", Role[]> = {
   super_admin: ["super_admin", "ed", "hr", "hiring_lead", "reviewer", "panel", "board", "agency"],
@@ -178,13 +178,14 @@ export async function saveSettingsAction(_: ActionState, fd: FormData): Promise<
       retention_months: String(months),
       from_address: str(fd, "from_address") || "careers@du.edu.pk",
       faculty_ranks: ranks.join("\n"),
+      approvals_required: bool(fd, "approvals_required") ? "1" : "0",
     };
     for (const [key, value] of Object.entries(values)) {
       await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
     }
     await audit(me.id, "settings_saved", "settings", null, JSON.stringify(values));
     revalidatePath("/admin/settings");
-    revalidatePath("/admin/positions");
+    revalidatePath("/admin", "layout");
     return done("Settings saved.");
   });
 }

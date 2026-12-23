@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { approvals, conflicts, panelAvailability, panelMembers, panelMessages, panels, panelSlots, positions, users, type PanelRound } from "@/lib/db/schema";
 import { assertUser, newToken, type SessionUser } from "@/lib/auth";
 import { canManagePosition } from "@/lib/access";
+import { approvalsRequired } from "@/lib/workflow";
 import { audit } from "@/lib/audit";
 import { appUrl, sendTemplate } from "@/lib/email";
 import { setStage } from "@/lib/positions";
@@ -238,7 +239,13 @@ export async function panelApprovalAction(_: ActionState, fd: FormData): Promise
     const comment = str(fd, "comment");
     if (intent === "submit") {
       const count = (await db.select().from(panelMembers).where(and(eq(panelMembers.panelId, panel.id), ne(panelMembers.inviteStatus, "replaced")))).length;
-      if (count < 2) return fail("A panel needs at least two members before it goes to the ED.");
+      if (count < 2) return fail("A panel needs at least two members.");
+      if (!(await approvalsRequired())) {
+        await db.update(panels).set({ status: "approved" }).where(eq(panels.id, panel.id));
+        await audit(user.id, "panel_confirmed", "panel", panel.id);
+        refresh(position.id);
+        return done("Panel confirmed.");
+      }
       await db.update(panels).set({ status: "pending_approval" }).where(eq(panels.id, panel.id));
       await db.insert(approvals).values({ positionId: position.id, subject: "panel", action: "submitted", comment: comment || `${ROUND_LABELS[panel.round]} panel`, userId: user.id });
       await audit(user.id, "panel_submitted", "panel", panel.id);

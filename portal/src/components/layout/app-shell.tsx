@@ -15,7 +15,7 @@ import { SearchPalette } from "./search-palette";
 import { Notifications, type NotificationItem } from "./notifications";
 import { SIDEBAR_COOKIE, searchablePages, sectionsFor } from "./nav-items";
 import { Avatar } from "./avatar";
-import { loadProfileProgress, profilePhotoId } from "@/lib/candidate";
+import { profilePhotoId } from "@/lib/candidate";
 
 function capitalise(text: string) {
   return text ? text[0].toUpperCase() + text.slice(1) : text;
@@ -35,12 +35,10 @@ function notificationHref(user: SessionUser, e: { applicationId: number | null; 
 export async function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const jar = await cookies();
   const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "1";
-  // A candidate whose profile isn't complete sees only the dashboard (their steps) and the profile.
   const candidate = user.role === "candidate";
-  const locked = candidate && !(await loadProfileProgress(user)).complete;
   const photoId = candidate ? await profilePhotoId(user.id) : null;
-  const sections = locked ? sectionsFor(user.role).filter((s) => s.key === "me" || s.key === "profile") : sectionsFor(user.role);
-  const searchPages = locked ? searchablePages(user.role).filter((p) => ["/me", "/me/profile", "/account"].includes(p.href)) : searchablePages(user.role);
+  const sections = sectionsFor(user.role);
+  const searchPages = searchablePages(user.role);
   const home = ROLE_HOME[user.role];
 
   const latest = await db.select().from(emails).where(eq(emails.toUserId, user.id)).orderBy(desc(emails.id)).limit(15);

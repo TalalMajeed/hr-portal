@@ -8,6 +8,9 @@ import type { Tone } from "@/lib/constants";
 const ACTIONS: Record<string, { label: string; tone: Tone }> = {
   submitted: { label: "Submitted", tone: "teal" },
   hr_reviewed: { label: "HR reviewed", tone: "teal" },
+  published: { label: "Published", tone: "success" },
+  confirmed: { label: "Confirmed", tone: "success" },
+  approved: { label: "Ready", tone: "success" },
   ed_approved: { label: "ED approved", tone: "success" },
   returned: { label: "Returned", tone: "danger" },
 };

@@ -6,6 +6,7 @@ import { applications, positionEvents, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
 import { facultyRanks } from "@/lib/positions";
+import { approvalsRequired } from "@/lib/workflow";
 import { DEPARTMENTS, GRADES, STAFF_ROLES, stageName } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { approvalStepAction, setPositionStatusAction, updatePositionAction } from "@/actions/positions";
@@ -43,16 +44,17 @@ export default async function PositionOverview({ params }: PageProps<"/admin/pos
   const isEd = ["ed", "super_admin"].includes(user.role);
   const editable = ["draft", "returned"].includes(p.approvalStatus) || isHr;
 
+  const approvals = await approvalsRequired();
   const steps: { step: string; label: string; variant?: "primary" | "secondary" | "danger" }[] = [];
-  if (["draft", "returned"].includes(p.approvalStatus)) steps.push({ step: "submit", label: "Send to HR for review" });
+  if (["draft", "returned"].includes(p.approvalStatus)) steps.push({ step: "submit", label: approvals ? "Send to HR for review" : "Mark ready to advertise" });
   if (p.approvalStatus === "hr_review" && isHr) steps.push({ step: "hr_approve", label: "Reviewed, send to ED" }, { step: "return", label: "Return to hiring lead", variant: "danger" });
   if (p.approvalStatus === "ed_review" && isEd) steps.push({ step: "ed_approve", label: "Approve position" }, { step: "return", label: "Return with comments", variant: "danger" });
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="grid min-w-0 gap-6">
-        <Card>
-          <CardHeader title="Approval" description="Hiring lead drafts, HR reviews, the ED approves." />
+        {(approvals || p.approvalStatus !== "approved") && <Card>
+          <CardHeader title={approvals ? "Approval" : "Get ready to advertise"} description={approvals ? "Hiring lead drafts, HR reviews, the ED approves." : "Approvals are off, so this takes one click."} />
           <CardBody className="grid gap-5">
             {p.approvalStatus === "approved" && <Notice tone="success">Approved. The position can now be advertised from the Advert tab.</Notice>}
             {p.approvalStatus === "returned" && <Notice tone="warning">Returned for changes. Update the details or documents, then send it again.</Notice>}
@@ -73,7 +75,7 @@ export default async function PositionOverview({ params }: PageProps<"/admin/pos
               </ActionForm>
             )}
           </CardBody>
-        </Card>
+        </Card>}
 
         <Card>
           <CardHeader

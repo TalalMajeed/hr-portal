@@ -10,7 +10,7 @@ import { DialogButton, ModalBody } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
-import { Field, FormGrid, Input, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, FormGrid, Input, Textarea } from "@/components/ui/field";
 import { FACULTY_RANKS } from "@/lib/constants";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonAnchor } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export default async function SettingsPage() {
   const zoom = !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
   return (
     <>
-      <PageHeader title="Settings" description="Upload limits, the sender address, faculty ranks and what the portal is connected to." />
+      <PageHeader title="Settings" description="Upload limits, the sender address, faculty ranks, approvals and what the portal is connected to." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Uploads, email and data" description="Applies to every position." icon={<SlidersHorizontal />} />
@@ -49,6 +49,12 @@ export default async function SettingsPage() {
                   defaultValue={s.faculty_ranks ?? FACULTY_RANKS.join("\n")}
                 />
               </Field>
+              <Checkbox
+                name="approvals_required"
+                defaultChecked={s.approvals_required === "1"}
+                label="Require HR and ED approvals"
+                hint="Off: super admins and HR publish ads and confirm shortlists and panels themselves. On: each one waits for the Executive Director."
+              />
               <div>
                 <SubmitButton>Save settings</SubmitButton>
               </div>

@@ -4,6 +4,7 @@ import { CalendarCheck, CalendarClock, CalendarPlus, Check, Minus, Send, ShieldA
 import { db } from "@/lib/db";
 import { applications, conflicts, panelAvailability, panelMembers, panels, panelSlots, users } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth";
+import { approvalsRequired } from "@/lib/workflow";
 import { ROUND_LABELS } from "@/lib/constants";
 import { formatDateTime, formatShortDate } from "@/lib/format";
 import {
@@ -80,6 +81,7 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
   );
   const notInvited = active.filter((r) => r.m.inviteStatus === "not_sent").length;
   const isApprover = ["ed", "super_admin"].includes(user.role);
+  const approvals = await approvalsRequired();
   const s = PANEL_STATUS[panel.status];
   const memberCols = active.filter((r) => r.m.inviteStatus === "accepted" || r.m.inviteStatus === "pending");
   const accepted = active.filter((r) => r.m.inviteStatus === "accepted");
@@ -117,11 +119,11 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
               size="sm"
               label={
                 <>
-                  <Stamp aria-hidden /> Send to ED
+                  <Stamp aria-hidden /> {approvals ? "Send to ED" : "Confirm panel"}
                 </>
               }
-              title="Send this panel for approval"
-              description="The Executive Director approves the panel before interviews are scheduled."
+              title={approvals ? "Send this panel for approval" : "Confirm this panel"}
+              description={approvals ? "The Executive Director approves the panel before interviews are scheduled." : "Then you can schedule interviews with it."}
               icon={<Stamp />}
               modalSize="sm"
             >
@@ -130,10 +132,10 @@ export async function PanelCard({ panel, user }: { panel: typeof panels.$inferSe
                   <input type="hidden" name="panelId" value={panel.id} />
                   <input type="hidden" name="intent" value="submit" />
                   <p className="text-base text-muted">
-                    {active.length} member{active.length === 1 ? "" : "s"} on the panel. You can still invite members and collect availability while it is with the ED.
+                    {active.length} member{active.length === 1 ? "" : "s"} on the panel. You can still invite members and collect availability afterwards.
                   </p>
                   <div>
-                    <SubmitButton pendingText="Sending…">Send panel to ED for approval</SubmitButton>
+                    <SubmitButton pendingText="Sending…">{approvals ? "Send panel to ED for approval" : "Confirm panel"}</SubmitButton>
                   </div>
                 </ActionForm>
               </ModalBody>

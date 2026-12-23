@@ -18,6 +18,7 @@ export function ActionForm({
   resetOnSuccess,
   showSuccess = true,
   closeOnSuccess,
+  keepValues,
 }: {
   action: Action;
   children: ReactNode;
@@ -26,6 +27,8 @@ export function ActionForm({
   showSuccess?: boolean;
   /** Inside a popup: close it once the action succeeds. */
   closeOnSuccess?: boolean;
+  /** Put back what the person typed when the action fails, so a mistake never empties a long form. */
+  keepValues?: boolean;
 }) {
   const [state, formAction] = useActionState(action, null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -35,6 +38,7 @@ export function ActionForm({
   // runs, and a dropdown then falls back to the option it had when the page first loaded,
   // not the one just saved. Putting the sent value back keeps the screen and the record in step.
   const sent = useRef<Map<HTMLSelectElement, string>>(new Map());
+  const typed = useRef<Map<HTMLInputElement | HTMLTextAreaElement, string>>(new Map());
 
   useEffect(() => {
     if (!state) return;
@@ -54,11 +58,17 @@ export function ActionForm({
       noValidate={false}
       onSubmit={(e) => {
         sent.current = new Map([...e.currentTarget.querySelectorAll("select")].map((el) => [el, el.value]));
+        if (keepValues) {
+          const fields = e.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=file], [type=checkbox], [type=radio], [type=hidden]), textarea");
+          typed.current = new Map([...fields].map((el) => [el, el.value]));
+        }
       }}
       onReset={() => {
         if (resetOnSuccess) return;
         const values = sent.current;
+        const text = typed.current;
         setTimeout(() => {
+          for (const [el, value] of text) if (el.isConnected) el.value = value;
           for (const [el, value] of values) {
             if (!el.isConnected) continue;
             for (const option of el.options) option.defaultSelected = option.value === value;

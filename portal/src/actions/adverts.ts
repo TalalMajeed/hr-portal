@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { adverts, advertRuns, applications, approvals, positions, users, type AdvertQuestion, type AdvertUpload, type Role } from "@/lib/db/schema";
 import { assertUser } from "@/lib/auth";
@@ -9,8 +10,10 @@ import { canManagePosition } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { appUrl, sendEmail, sendTemplate } from "@/lib/email";
 import { generateAdvertBody } from "@/lib/adverts";
-import { getDoc, getPosition, logPositionEvent, setStage } from "@/lib/positions";
-import { formatDateTime, pktInputToIso } from "@/lib/format";
+import { EMPTY_JD, EMPTY_RUBRIC, getDoc, getPosition, logPositionEvent, nextPositionCode, saveDoc, setStage } from "@/lib/positions";
+import { approvalsRequired } from "@/lib/workflow";
+import { ROLLING_CLOSING, closingText } from "@/lib/closing";
+import { pktInputToIso } from "@/lib/format";
 import { done, fail, num, safe, str, type ActionState } from "@/lib/action-state";
 
 async function context(fd: FormData, roles: Role[] = ["super_admin", "hr", "ed", "hiring_lead"]) {
@@ -40,11 +43,54 @@ function parseList<T extends { key: string; label: string; required: boolean }>(
     });
 }
 
+/** Puts the ad on the careers page and records it. */
+async function publish(ad: typeof adverts.$inferSelect, userId: number, action: string, comment = "") {
+  const now = new Date().toISOString();
+  await db.update(adverts).set({ status: "published", publishedAt: now, updatedAt: now }).where(eq(adverts.id, ad.id));
+  await db.insert(approvals).values({ positionId: ad.positionId, subject: "advert", action, comment, userId });
+  await db.insert(advertRuns).values({ positionId: ad.positionId, channel: "DU careers page", runDate: now.slice(0, 10), createdBy: userId });
+  await setStage(ad.positionId, 3, userId, "Ad published");
+}
+
+/** A new post and its ad in one step, for when approvals are off: title, ad, questions, publish. */
+export async function quickAdvertAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safe(async () => {
+    const user = await assertUser(["super_admin", "hr"]);
+    if (await approvalsRequired()) return fail("Approvals are on, so new positions go through the position request.");
+    const title = str(fd, "title").slice(0, 200);
+    const department = str(fd, "department").slice(0, 120);
+    const body = str(fd, "body");
+    if (title.length < 3) return fail("Enter the position title.");
+    if (!department) return fail("Enter the area.");
+    if (body.length < 50) return fail("The ad text is too short.");
+    const closingAt = pktInputToIso(str(fd, "closingAt")) || ROLLING_CLOSING;
+    if (closingAt <= new Date().toISOString()) return fail("Pick a closing date in the future, or leave it empty.");
+    const type = str(fd, "type") === "administrative" ? "administrative" : "faculty";
+    const p = (
+      await db
+        .insert(positions)
+        .values({ code: await nextPositionCode(), title, department, type, category: type === "faculty" ? "Faculty" : "Staff", approvalStatus: "approved", stage: 2, createdBy: user.id })
+        .returning()
+    )[0];
+    await saveDoc(p.id, "jd", EMPTY_JD, user.id, "Blank");
+    await saveDoc(p.id, "criteria", { items: [] }, user.id, "Blank");
+    await saveDoc(p.id, "rubric", EMPTY_RUBRIC, user.id, "Blank");
+    const ad = (await db.insert(adverts).values({ positionId: p.id, body, closingAt, questions: parseList<AdvertQuestion>(str(fd, "questions"), "q") }).returning())[0];
+    await audit(user.id, "position_created", "position", p.id, `${p.code} ${p.title}`);
+    if (str(fd, "intent") === "publish") {
+      await publish(ad, user.id, "published");
+      await audit(user.id, "advert_publish", "position", p.id);
+    }
+    refresh(p.id);
+    redirect(`/admin/positions/${p.id}/advert`);
+  });
+}
+
 /** B1: create or rebuild the ad text from the current JD and criteria. */
 export async function generateAdvertAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safe(async () => {
     const { user, p, ad } = await context(fd, ["super_admin", "hr"]);
-    if (p.approvalStatus !== "approved") return fail("The ED must approve the position before it can be advertised.");
+    if (p.approvalStatus !== "approved" && (await approvalsRequired())) return fail("The ED must approve the position before it can be advertised.");
     const closingAt = ad?.closingAt ?? new Date(Date.now() + 21 * 86_400_000).toISOString();
     const body = generateAdvertBody(p, await getDoc(p.id, "jd"), await getDoc(p.id, "criteria"), closingAt);
     if (ad) {
@@ -72,22 +118,29 @@ export async function saveAdvertAction(_: ActionState, fd: FormData): Promise<Ac
   return safe(async () => {
     const { user, p, ad } = await context(fd, ["super_admin", "hr"]);
     if (!ad) return fail("Generate the ad first.");
-    const closingAt = pktInputToIso(str(fd, "closingAt"));
-    if (!closingAt) return fail("Set the closing date and time.", { closingAt: "Set the closing date and time." });
+    if (ad.status === "archived") return fail("This ad is archived.");
+    if (ad.status === "published" && (await approvalsRequired())) return fail("Unpublish the ad to edit it.");
+    const closingAt = pktInputToIso(str(fd, "closingAt")) || ROLLING_CLOSING;
+    if (ad.status === "published" && closingAt <= new Date().toISOString()) return fail("Pick a closing date in the future, or close the ad with Close now.");
+    const questions = parseList<AdvertQuestion>(str(fd, "questions"), "q");
+    const label = (qs: AdvertQuestion[]) => JSON.stringify(qs.map((q) => q.label));
+    if (label(questions) !== label(ad.questions)) {
+      // Answers are kept by question number, so changing the list would put them under the wrong question.
+      const sent = await db.select({ id: applications.id }).from(applications).where(and(eq(applications.positionId, p.id), ne(applications.status, "draft"))).limit(1);
+      if (sent.length) return fail("Applications have already come in, so the questions can't change. You can still edit the ad text and the closing date.");
+    }
     const body = str(fd, "body");
     if (body.length < 50) return fail("The ad text is too short.");
     await db.update(adverts)
       .set({
         body,
         closingAt,
-        questions: parseList<AdvertQuestion>(str(fd, "questions"), "q"),
+        questions,
         extraUploads: parseList<AdvertUpload>(str(fd, "extraUploads"), "u"),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(adverts.id, ad.id))
       ;
-    const mode = str(fd, "eligibilityMode") === "block" ? "block" : "flag";
-    await db.update(positions).set({ eligibilityMode: mode }).where(eq(positions.id, p.id));
     await audit(user.id, "advert_saved", "position", p.id);
     refresh(p.id);
     return done("Ad saved.");
@@ -110,19 +163,23 @@ export async function advertStatusAction(_: ActionState, fd: FormData): Promise<
     switch (step) {
       case "submit":
         if (!isHr || !["draft", "unpublished"].includes(ad.status)) return fail("That step isn't available now.");
+        if (!(await approvalsRequired())) return fail("Approvals are off. Publish the ad directly.");
         await set("pending_approval");
         await db.insert(approvals).values({ positionId: p.id, subject: "advert", action: "submitted", comment, userId: user.id });
         for (const ed of (await db.select().from(users).where(eq(users.role, "ed")))) {
           await sendEmail({ email: ed.email, userId: ed.id }, `Ad for approval: ${p.title}`, `${user.name} sent the ad for ${p.code} ${p.title} for your approval.`, { positionId: p.id });
         }
         break;
+      case "publish":
+        if (!isHr || !["draft", "pending_approval"].includes(ad.status)) return fail("That step isn't available now.");
+        if (await approvalsRequired()) return fail("The ED approves ads before they are published.");
+        if (ad.closingAt <= now) return fail("The closing date has passed. Set a new one first.");
+        await publish(ad, user.id, "published", comment);
+        break;
       case "approve":
         if (!isEd || ad.status !== "pending_approval") return fail("That step isn't available now.");
         if (ad.closingAt <= now) return fail("The closing date has passed. Ask HR to set a new one.");
-        await set("published", { publishedAt: now });
-        await db.insert(approvals).values({ positionId: p.id, subject: "advert", action: "ed_approved", comment, userId: user.id });
-        await db.insert(advertRuns).values({ positionId: p.id, channel: "DU careers page", runDate: now.slice(0, 10), createdBy: user.id });
-        await setStage(p.id, 3, user.id, "Ad published");
+        await publish(ad, user.id, "ed_approved", comment);
         break;
       case "return":
         if (!isEd || ad.status !== "pending_approval") return fail("That step isn't available now.");
@@ -154,6 +211,7 @@ export async function advertStatusAction(_: ActionState, fd: FormData): Promise<
     refresh(p.id);
     return done(
       {
+        publish: "Published on the careers page.",
         submit: "Sent to the ED for approval.",
         approve: "Approved and published on the careers page.",
         return: "Returned to HR.",
@@ -194,10 +252,15 @@ export async function advertLifecycleAction(_: ActionState, fd: FormData): Promi
         ;
       await logPositionEvent(p.id, "extended", `${reason} (new closing date ${closingAt.slice(0, 10)})`, user.id);
     } else if (kind === "readvertise") {
-      await db.update(adverts).set({ closingAt, status: "pending_approval", publishedAt: null, updatedAt: now }).where(eq(adverts.id, ad.id));
+      const wait = await approvalsRequired();
+      await db.update(adverts).set({ closingAt, status: wait ? "pending_approval" : "published", publishedAt: wait ? null : now, updatedAt: now }).where(eq(adverts.id, ad.id));
       await db.update(positions).set({ status: "active" }).where(eq(positions.id, p.id));
-      await db.insert(approvals).values({ positionId: p.id, subject: "advert", action: "submitted", comment: `Re-advertise: ${reason}`, userId: user.id });
+      await db.insert(approvals).values({ positionId: p.id, subject: "advert", action: wait ? "submitted" : "published", comment: `Re-advertise: ${reason}`, userId: user.id });
       await logPositionEvent(p.id, "readvertised", reason, user.id);
+      if (!wait) {
+        refresh(p.id);
+        return done("Published again with the new closing date.");
+      }
     } else {
       return fail("Unknown action.");
     }
@@ -235,7 +298,7 @@ export async function closingRemindersAction(_: ActionState, fd: FormData): Prom
       await sendTemplate(
         "closing_reminder",
         { email: u.email, userId: u.id },
-        { name: u.name, position: p.title, closing: formatDateTime(ad.closingAt) + " PKT", link: appUrl(`/me/apply/${p.code}`) },
+        { name: u.name, position: p.title, closing: closingText(ad.closingAt).replace(/^closes /, ""), link: appUrl(`/me/apply/${p.code}`) },
         { applicationId: a.id, positionId: p.id },
       );
     }

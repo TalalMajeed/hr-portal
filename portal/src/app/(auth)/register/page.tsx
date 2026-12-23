@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
-import { ROLE_HOME, TIMEZONES } from "@/lib/constants";
+import { ROLE_HOME } from "@/lib/constants";
 import { safeNext, withNext } from "@/lib/return-to";
 import { registerAction } from "@/actions/auth";
 import { AuthCard } from "@/components/layout/auth-card";
@@ -17,12 +17,11 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
   if (user) redirect(next || ROLE_HOME[user.role]);
   return (
     <AuthCard
-      wide
       title="Create an account"
       description={
         next.startsWith("/me/apply/")
           ? "Create your account to apply. After you verify your email, we'll take you straight to the application."
-          : "One profile for every DU application. You'll verify your email before you can apply."
+          : "You'll verify your email before you can apply."
       }
       footer={
         <>
@@ -30,7 +29,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
         </>
       }
     >
-      <RegisterForm action={registerAction} timezones={TIMEZONES} next={next} />
+      <RegisterForm action={registerAction} next={next} />
     </AuthCard>
   );
 }

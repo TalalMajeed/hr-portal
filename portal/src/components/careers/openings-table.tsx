@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { closingDate, isRolling } from "@/lib/closing";
 import { formatDate, relativeDays } from "@/lib/format";
 
 export type OpeningSort = "title" | "dept" | "type" | "posted" | "closes";
@@ -15,11 +16,17 @@ export type Opening = {
 
 const COLUMNS: { key: OpeningSort; label: string; className?: string }[] = [
   { key: "title", label: "Title" },
-  { key: "dept", label: "Department", className: "hidden md:table-cell" },
+  { key: "dept", label: "Area", className: "hidden md:table-cell" },
   { key: "type", label: "Category", className: "hidden sm:table-cell" },
   { key: "posted", label: "Posted", className: "hidden lg:table-cell" },
   { key: "closes", label: "Closes" },
 ];
+
+/** The title without a trailing ", Area", since the area is always shown beside or under it. */
+function shortTitle(title: string, area: string) {
+  const end = `, ${area}`;
+  return area && title.length > end.length && title.toLowerCase().endsWith(end.toLowerCase()) ? title.slice(0, -end.length) : title;
+}
 
 /**
  * Every open position as one row, in the style of a university careers results list:
@@ -70,11 +77,13 @@ export function OpeningsTable({
         <tbody>
           {rows.map((r) => {
             const category = r.type === "faculty" ? "Faculty" : "Administrative";
+            const title = shortTitle(r.title, r.department);
             return (
               <tr key={r.code} className="group relative border-b border-hairline last:border-b-0 even:bg-off/60 hover:bg-tint/60">
                 <td className="px-4 py-3 align-top">
                   <Link href={`/careers/${r.code}`} className="font-semibold text-teal-dark no-underline after:absolute after:inset-0 group-hover:underline">
-                    {r.title}
+                    {title}
+                    {title !== r.title && <span className="sr-only">{r.title.slice(title.length)}</span>}
                   </Link>
                   <span className="mt-0.5 block text-sm text-muted md:hidden">
                     {r.department}
@@ -85,8 +94,8 @@ export function OpeningsTable({
                 <td className="hidden px-4 py-3 align-top text-ink sm:table-cell">{category}</td>
                 <td className="hidden whitespace-nowrap px-4 py-3 align-top text-ink lg:table-cell">{r.postedAt ? formatDate(r.postedAt) : "Not set"}</td>
                 <td className="px-4 py-3 align-top sm:whitespace-nowrap">
-                  <span className="block text-ink">{formatDate(r.closingAt)}</span>
-                  <span className="block text-sm text-muted">{relativeDays(r.closingAt)}</span>
+                  <span className="block text-ink">{closingDate(r.closingAt)}</span>
+                  {!isRolling(r.closingAt) && <span className="block text-sm text-muted">{relativeDays(r.closingAt)}</span>}
                 </td>
                 <td className="px-2 py-3 align-top text-muted">
                   <ChevronRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-teal-dark" aria-hidden />

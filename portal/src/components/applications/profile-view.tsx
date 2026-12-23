@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 const PUB_STATUS = { published: "Published", accepted: "Accepted", under_review: "Under review" } as const;
 const ARTICLE_TYPE = { original_research: "Original research", review: "Review", book_chapter: "Book chapter" } as const;
 
-export const STATEMENT_LABELS: Record<string, string> = {
+/** Statements that applications sent before the short form carry. */
+const STATEMENT_LABELS: Record<string, string> = {
   letter_of_interest: "Letter of interest",
   teaching_statement: "Teaching statement / vision statement",
   research_statement: "Research statement",
@@ -37,36 +38,48 @@ export function ProfileView({
   showPersonal?: boolean;
 }) {
   const p = snapshot.profile;
+  // Older applications carry a full profile; new ones only what DU asks for. Show what is there.
+  const details = [
+    ["Name", snapshot.name],
+    ["Email", snapshot.email.endsWith("@placeholder.local") ? "" : snapshot.email],
+    ["Mobile", snapshot.phone],
+    ["CNIC", p.cnic],
+    ["Date of birth", p.dateOfBirth ? formatShortDate(p.dateOfBirth) : ""],
+    ["Gender", p.gender],
+    ["Domicile", p.domicile],
+    ["Province", p.province],
+    ["City and country", p.city ? [p.city, p.country].filter(Boolean).join(", ") : ""],
+    ["Research interests", p.researchInterests],
+  ].filter(([, value]) => value);
   const statementKeys = Object.keys(STATEMENT_LABELS).filter((k) => answers?.[k]);
   return (
     <div className="grid gap-6">
       {showPersonal && (
         <Card>
-          <CardHeader title="Personal details" />
+          <CardHeader title="Contact details" />
           <CardBody>
             <DetailGrid>
-              <Detail label="Name">{snapshot.name}</Detail>
-              <Detail label="Email">{snapshot.email.endsWith("@placeholder.local") ? "" : snapshot.email}</Detail>
-              <Detail label="Mobile">{snapshot.phone}</Detail>
-              <Detail label="CNIC">{p.cnic}</Detail>
-              <Detail label="Date of birth">{p.dateOfBirth ? formatShortDate(p.dateOfBirth) : ""}</Detail>
-              <Detail label="Gender">{p.gender}</Detail>
-              <Detail label="Domicile">{p.domicile}</Detail>
-              <Detail label="Province">{p.province}</Detail>
-              <Detail label="City and country">{[p.city, p.country].filter(Boolean).join(", ")}</Detail>
-              <Detail label="Time zone">{p.timezone}</Detail>
-              {p.researchInterests && <Detail label="Research interests">{p.researchInterests}</Detail>}
+              {details.map(([label, value]) => (
+                <Detail key={label} label={label}>
+                  {value}
+                </Detail>
+              ))}
             </DetailGrid>
           </CardBody>
         </Card>
       )}
 
       <Card>
-        <CardHeader title="Qualifications" />
-        <CardBody className="p-0 sm:p-0">
-          {p.education.length === 0 ? (
-            <p className="px-5 py-5 text-muted sm:px-6">None entered.</p>
-          ) : (
+        <CardHeader title={snapshot.documents.length === 1 && snapshot.documents[0].kind === "cv" ? "CV" : "Documents"} />
+        <CardBody>
+          <DocumentList docs={snapshot.documents} />
+        </CardBody>
+      </Card>
+
+      {p.education.length > 0 && (
+        <Card>
+          <CardHeader title="Qualifications" />
+          <CardBody className="p-0 sm:p-0">
             <ul className="divide-y divide-line">
               {p.education.map((e, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
@@ -78,16 +91,14 @@ export function ProfileView({
                 </li>
               ))}
             </ul>
-          )}
-        </CardBody>
-      </Card>
+          </CardBody>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader title="Experience" />
-        <CardBody className="p-0 sm:p-0">
-          {p.experience.length === 0 ? (
-            <p className="px-5 py-5 text-muted sm:px-6">None entered.</p>
-          ) : (
+      {p.experience.length > 0 && (
+        <Card>
+          <CardHeader title="Experience" />
+          <CardBody className="p-0 sm:p-0">
             <ul className="divide-y divide-line">
               {p.experience.map((e, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
@@ -101,9 +112,9 @@ export function ProfileView({
                 </li>
               ))}
             </ul>
-          )}
-        </CardBody>
-      </Card>
+          </CardBody>
+        </Card>
+      )}
 
       {p.publications.length > 0 && (
         <Card>
@@ -137,18 +148,18 @@ export function ProfileView({
 
       {(statementKeys.length > 0 || questions.length > 0) && (
         <Card>
-          <CardHeader title="Statements and answers" />
+          <CardHeader title="Written answers" />
           <CardBody className="grid gap-5">
             {statementKeys.map((k) => (
               <div key={k}>
                 <p className="text-sm text-muted">{STATEMENT_LABELS[k]}</p>
-                <p className="mt-1 whitespace-pre-line">{answers?.[k]}</p>
+                <p className="mt-1 max-w-[75ch] whitespace-pre-line leading-relaxed">{answers?.[k]}</p>
               </div>
             ))}
             {questions.map((q) => (
               <div key={q.key}>
                 <p className="text-sm text-muted">{q.label}</p>
-                <p className="mt-1 whitespace-pre-line">{answers?.[q.key] || <span className="text-muted">Not answered</span>}</p>
+                <p className="mt-1 max-w-[75ch] whitespace-pre-line leading-relaxed">{answers?.[q.key] || <span className="text-muted">Not answered</span>}</p>
               </div>
             ))}
           </CardBody>
@@ -174,12 +185,6 @@ export function ProfileView({
         </Card>
       )}
 
-      <Card>
-        <CardHeader title="Documents" />
-        <CardBody>
-          <DocumentList docs={snapshot.documents} />
-        </CardBody>
-      </Card>
     </div>
   );
 }

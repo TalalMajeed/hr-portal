@@ -8,10 +8,15 @@ import { requireUser } from "@/lib/auth";
 import { visiblePositionIds } from "@/lib/access";
 import { closeExpiredAdverts } from "@/lib/adverts";
 import { facultyRanks } from "@/lib/positions";
+import { closingDate, isRolling } from "@/lib/closing";
+import { approvalsRequired } from "@/lib/workflow";
 import { DEPARTMENTS, GRADES, STAFF_ROLES, STAGES } from "@/lib/constants";
+import { Megaphone, Plus } from "lucide-react";
+import { quickAdvertAction } from "@/actions/adverts";
+import { QuickAdvertForm } from "@/components/positions/quick-advert-form";
+import { DialogButton } from "@/components/ui/modal";
 import { createPositionAction } from "@/actions/positions";
 import { PositionWizardButton } from "@/components/positions/position-wizard";
-import { formatShortDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Table, THead, TH, TR, TD } from "@/components/ui/table";
@@ -54,12 +59,34 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
     .orderBy(asc(positions.status), desc(positions.updatedAt))
     );
 
+  const approvals = await approvalsRequired();
   const canCreate = ["super_admin", "hr", "hiring_lead"].includes(user.role);
   const leads = canCreate ? await db.select({ id: users.id, name: users.name, designation: users.designation }).from(users).where(eq(users.role, "hiring_lead")) : [];
   const wizardData = { departments: [...DEPARTMENTS], grades: GRADES, ranks: await facultyRanks(), leads, showLead: user.role !== "hiring_lead" };
-  const newButton = canCreate ? <PositionWizardButton action={createPositionAction} data={wizardData} defaultOpen={sp.new === "1"} /> : undefined;
+  // With approvals off, HR and the super admin write the ad straight away instead of a position request.
+  const quick = !approvals && ["super_admin", "hr"].includes(user.role);
+  const button = (open: boolean) =>
+    !canCreate ? undefined : quick ? (
+      <DialogButton
+        defaultOpen={open}
+        modalSize="lg"
+        icon={<Megaphone />}
+        title="New position"
+        description="Write the ad and publish it. You can change it later."
+        label={
+          <>
+            <Plus aria-hidden /> New position
+          </>
+        }
+      >
+        <QuickAdvertForm action={quickAdvertAction} areas={DEPARTMENTS.map((d) => d.name)} />
+      </DialogButton>
+    ) : (
+      <PositionWizardButton action={createPositionAction} data={wizardData} defaultOpen={open} />
+    );
+  const newButton = button(sp.new === "1");
   // The empty state repeats the button; only the header one opens itself from a ?new=1 link.
-  const emptyButton = canCreate ? <PositionWizardButton action={createPositionAction} data={wizardData} /> : undefined;
+  const emptyButton = button(false);
 
   return (
     <>
@@ -97,7 +124,7 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
 
       {rows.length === 0 ? (
         <EmptyState title={q || type || stage ? "No positions match these filters" : "No positions yet"} action={emptyButton}>
-          {q || type || stage ? "Try clearing a filter." : "Hiring leads and HR create position requests here."}
+          {q || type || stage ? "Try clearing a filter." : "Press New position to write the first ad."}
         </EmptyState>
       ) : (
         <Table>
@@ -105,7 +132,7 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
             <tr>
               <TH>Position</TH>
               <TH>Stage</TH>
-              <TH>Approval</TH>
+              {approvals && <TH>Approval</TH>}
               <TH>Advert</TH>
               <TH className="text-right">Applications</TH>
             </tr>
@@ -125,14 +152,16 @@ export default async function PositionsPage({ searchParams }: PageProps<"/admin/
                 <TD>
                   <StageLabel stage={p.stage} />
                 </TD>
-                <TD>
-                  <ApprovalBadge status={p.approvalStatus} />
-                </TD>
+                {approvals && (
+                  <TD>
+                    <ApprovalBadge status={p.approvalStatus} />
+                  </TD>
+                )}
                 <TD className="whitespace-nowrap">
                   {advertStatus ? (
                     <>
                       <AdvertBadge status={advertStatus} />
-                      {closingAt && <p className="mt-1 text-sm text-muted">Closes {formatShortDate(closingAt)}</p>}
+                      {closingAt && <p className="mt-1 text-sm text-muted">{isRolling(closingAt) ? closingDate(closingAt) : `Closes ${closingDate(closingAt)}`}</p>}
                     </>
                   ) : (
                     <span className="text-muted">None</span>

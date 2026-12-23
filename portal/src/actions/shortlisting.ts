@@ -23,6 +23,7 @@ import { setApplicationStatus } from "@/lib/applications";
 import { setStage } from "@/lib/positions";
 import { isFile, saveUpload } from "@/lib/uploads";
 import { APPLICATION_STATUS, LIST_STATUS, STAFF_ROLES } from "@/lib/constants";
+import { approvalsRequired } from "@/lib/workflow";
 import { bool, done, fail, num, safe, str, type ActionState } from "@/lib/action-state";
 
 const MANAGERS = STAFF_ROLES;
@@ -46,10 +47,10 @@ function refresh(positionId: number, applicationId?: number) {
   if (applicationId) revalidatePath(`/admin/applications/${applicationId}`);
 }
 
-/** Candidates who applied and haven't been looked at yet move to "Under review". */
+/** Candidates who applied and haven't been looked at yet move to "Under review". No email: sorting must never contact anyone. */
 async function markUnderReview(applicationId: number, userId: number) {
   const a = (await db.select({ status: applications.status }).from(applications).where(eq(applications.id, applicationId)))[0];
-  if (a?.status === "applied") await setApplicationStatus(applicationId, "under_review", userId);
+  if (a?.status === "applied") await setApplicationStatus(applicationId, "under_review", userId, { notify: false });
 }
 
 const LIST_VALUES: ListStatus[] = ["pending", "long", "short", "reserve", "not_shortlisted"];
@@ -109,7 +110,7 @@ export async function bulkApplicationsAction(_: ActionState, fd: FormData): Prom
     const to = str(fd, "listStatus") as ListStatus;
     if (!LIST_VALUES.includes(to)) return fail("Choose where to move the applications.");
     const reason = str(fd, "reason");
-    if (to === "not_shortlisted" && !reason) return fail("Give a reason for not shortlisting.", { reason: "Required" });
+    if (to === "not_shortlisted" && !reason && (await approvalsRequired())) return fail("Give a reason for not shortlisting.", { reason: "Required" });
     await moveToList(owned, to, reason, user);
     await setStage(positionId, 5, user.id, "Shortlisting started");
     refresh(positionId);
@@ -172,7 +173,8 @@ export async function shortlistApprovalAction(_: ActionState, fd: FormData): Pro
       )
       .map((a) => a.id);
 
-    if (intent === "submit") {
+    const direct = !(await approvalsRequired());
+    if (intent === "submit" && !direct) {
       if (!shortIds.length) return fail("Move at least one application to the shortlist first.");
       if ((await latestShortlistAction(positionId))?.action === "submitted") return fail("The shortlist is already with the ED.");
       await db.insert(approvals).values({ positionId, subject: "shortlist", action: "submitted", comment, userId: user.id });
@@ -183,8 +185,9 @@ export async function shortlistApprovalAction(_: ActionState, fd: FormData): Pro
       return done("Shortlist sent to the ED for approval.");
     }
 
-    if (!APPROVERS.includes(user.role as (typeof APPROVERS)[number])) return fail("Only the Executive Director can approve a shortlist.");
-    if ((await latestShortlistAction(positionId))?.action !== "submitted") return fail("There is no shortlist waiting for approval.");
+    if (!direct && !APPROVERS.includes(user.role as (typeof APPROVERS)[number])) return fail("Only the Executive Director can approve a shortlist.");
+    if (direct && intent === "approve" && !shortIds.length) return fail("Move at least one application to the shortlist first.");
+    if (!direct && (await latestShortlistAction(positionId))?.action !== "submitted") return fail("There is no shortlist waiting for approval.");
 
     if (intent === "return") {
       if (!comment) return fail("Say what needs to change before returning it.", { comment: "Required" });
@@ -196,11 +199,15 @@ export async function shortlistApprovalAction(_: ActionState, fd: FormData): Pro
     }
 
     if (intent === "approve") {
-      await db.insert(approvals).values({ positionId, subject: "shortlist", action: "ed_approved", comment: comment || "Approved.", userId: user.id });
+      await db.insert(approvals).values({ positionId, subject: "shortlist", action: direct ? "confirmed" : "ed_approved", comment: comment || (direct ? "" : "Approved."), userId: user.id });
       await db.update(positions).set({ shortlistApproved: true, updatedAt: new Date().toISOString() }).where(eq(positions.id, positionId));
       await audit(user.id, "shortlist_approved", "position", positionId, `${shortIds.length} shortlisted`);
-      for (const id of shortIds) {
-        await setApplicationStatus(id, "shortlisted", user.id, { message: "The panel will contact you about the interview." });
+      // Only people who haven't been told yet: a later round must not pull back someone already at interview.
+      const toTell = (await db.select({ id: applications.id, status: applications.status }).from(applications).where(inArray(applications.id, shortIds.length ? shortIds : [0]))).filter((a) =>
+        ["applied", "under_review"].includes(a.status),
+      );
+      for (const a of toTell) {
+        await setApplicationStatus(a.id, "shortlisted", user.id, { message: "The panel will contact you about the interview." });
       }
       // Not shortlisted: marked now; regret emails go out in bulk from the Selection Board page (H4).
       const rest = (await db
@@ -213,7 +220,7 @@ export async function shortlistApprovalAction(_: ActionState, fd: FormData): Pro
       }
       refresh(positionId);
       revalidatePath("/admin/approvals");
-      return done(`Shortlist approved. ${shortIds.length} candidate${shortIds.length === 1 ? " has" : "s have"} been told they are shortlisted for ${position.title}.`);
+      return done(`Shortlist ${direct ? "confirmed" : "approved"}. ${toTell.length} candidate${toTell.length === 1 ? " has" : "s have"} been told they are shortlisted for ${position.title}.`);
     }
     return fail("Unknown action.");
   });
@@ -309,7 +316,7 @@ export async function setListStatusAction(_: ActionState, fd: FormData): Promise
     const to = str(fd, "listStatus") as ListStatus;
     if (!LIST_VALUES.includes(to)) return fail("Choose a list.");
     const reason = str(fd, "reason");
-    if (to === "not_shortlisted" && !reason) return fail("Give a reason for not shortlisting.");
+    if (to === "not_shortlisted" && !reason && (await approvalsRequired())) return fail("Give a reason for not shortlisting.");
     await moveToList([app.id], to, reason, user);
     await setStage(position.id, 5, user.id, "Shortlisting started");
     refresh(position.id, app.id);

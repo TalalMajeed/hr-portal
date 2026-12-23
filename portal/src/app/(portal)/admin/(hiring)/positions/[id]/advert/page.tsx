@@ -6,6 +6,8 @@ import { adverts, advertRuns } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
 import { closeExpiredAdverts } from "@/lib/adverts";
+import { approvalsRequired } from "@/lib/workflow";
+import { closingText, isRolling } from "@/lib/closing";
 import { AD_CHANNELS, STAFF_ROLES } from "@/lib/constants";
 import { formatDateTime, formatShortDate, isoToPktInput } from "@/lib/format";
 import { addAdvertRunAction, advertLifecycleAction, closingRemindersAction, advertStatusAction, generateAdvertAction, saveAdvertAction } from "@/actions/adverts";
@@ -31,8 +33,10 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
   const isHr = ["hr", "super_admin"].includes(user.role);
   const isEd = ["ed", "super_admin"].includes(user.role);
 
+  const approvals = await approvalsRequired();
+
   if (!ad) {
-    return p.approvalStatus !== "approved" ? (
+    return p.approvalStatus !== "approved" && approvals ? (
       <EmptyState title="Not ready to advertise">The ED has to approve the position first. Send it for approval from the Overview tab.</EmptyState>
     ) : (
       <EmptyState
@@ -53,9 +57,10 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
 
   type Step = { step: string; label: string; variant?: "primary" | "secondary" | "danger"; who: boolean };
   const allSteps: Step[] = [
-    { step: "submit", label: "Send to ED for approval", who: isHr && ["draft", "unpublished"].includes(ad.status) },
-    { step: "approve", label: "Approve and publish", who: isEd && ad.status === "pending_approval" },
-    { step: "return", label: "Return to HR", variant: "danger", who: isEd && ad.status === "pending_approval" },
+    { step: "submit", label: "Send to ED for approval", who: approvals && isHr && ["draft", "unpublished"].includes(ad.status) },
+    { step: "publish", label: "Publish now", who: !approvals && isHr && ["draft", "pending_approval"].includes(ad.status) },
+    { step: "approve", label: "Approve and publish", who: approvals && isEd && ad.status === "pending_approval" },
+    { step: "return", label: "Return to HR", variant: "danger", who: approvals && isEd && ad.status === "pending_approval" },
     { step: "unpublish", label: "Unpublish", variant: "secondary", who: isHr && ad.status === "published" },
     { step: "republish", label: "Publish again", who: isHr && ad.status === "unpublished" },
     { step: "close", label: "Close now", variant: "secondary", who: isHr && ["published", "unpublished"].includes(ad.status) },
@@ -63,7 +68,7 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
   ];
   const statusSteps = allSteps.filter((s) => s.who);
 
-  const editable = isHr && !["published", "archived"].includes(ad.status);
+  const editable = isHr && ad.status !== "archived" && (ad.status !== "published" || !approvals);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -74,20 +79,22 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
             actions={<AdvertBadge status={ad.status} />}
             description={
               ad.status === "published"
-                ? `On the careers page. Closes ${formatDateTime(ad.closingAt)} PKT.`
+                ? `On the careers page, ${closingText(ad.closingAt)}.`
                 : ad.status === "closed"
                   ? `Closed ${formatDateTime(ad.closingAt)} PKT. No new applications.`
-                  : `Closing date ${formatDateTime(ad.closingAt)} PKT.`
+                  : `Not on the careers page yet, ${closingText(ad.closingAt)}.`
             }
           />
           <CardBody className="grid gap-5">
-            <ApprovalTrail positionId={p.id} subject="advert" />
+            {approvals && <ApprovalTrail positionId={p.id} subject="advert" />}
             {statusSteps.length > 0 && (
-              <ActionForm action={advertStatusAction} className="grid gap-3 border-t border-line pt-5">
+              <ActionForm action={advertStatusAction} className={approvals ? "grid gap-3 border-t border-line pt-5" : "grid gap-3"}>
                 <input type="hidden" name="id" value={p.id} />
-                <Field label="Comment" htmlFor="ad-comment" hint="Required when returning">
-                  <Input placeholder="Add a comment" id="ad-comment" name="comment" />
-                </Field>
+                {approvals && (
+                  <Field label="Comment" htmlFor="ad-comment" hint="Required when returning">
+                    <Input placeholder="Add a comment" id="ad-comment" name="comment" />
+                  </Field>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {statusSteps.map((s) => (
                     <SubmitButton key={s.step} name="step" value={s.step} variant={s.variant ?? "primary"}>
@@ -103,9 +110,9 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
         <Card>
           <CardHeader
             title="Ad text and settings"
-            description="Generated from the JD in DU format (B1). Questions and extra uploads appear on the application form (C5)."
+            description="Exactly what candidates see. A first line ending in a colon becomes a heading, and lines starting with • or - become a list."
             actions={
-              editable && (
+              editable && ad.status !== "published" && (
                 <ActionForm action={generateAdvertAction} showSuccess={false}>
                   <input type="hidden" name="id" value={p.id} />
                   <SubmitButton variant="ghost" size="sm" pendingText="Rebuilding…">
@@ -124,16 +131,10 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
                   <Textarea placeholder="The advert as it will be published" id="body" name="body" rows={16} defaultValue={ad.body} className="font-sans" />
                 </Field>
                 <FormGrid>
-                  <Field label="Closing date and time (PKT)" htmlFor="closingAt" hint="The post closes by itself at this time">
-                    <Input id="closingAt" name="closingAt" type="datetime-local" defaultValue={isoToPktInput(ad.closingAt)} required />
+                  <Field label="Closing date and time (PKT)" htmlFor="closingAt" hint="Leave empty for a rolling basis">
+                    <Input id="closingAt" name="closingAt" type="datetime-local" defaultValue={isRolling(ad.closingAt) ? "" : isoToPktInput(ad.closingAt)} />
                   </Field>
-                  <Field label="If a mandatory criterion isn't met" htmlFor="eligibilityMode">
-                    <Select id="eligibilityMode" name="eligibilityMode" defaultValue={p.eligibilityMode}>
-                      <option value="flag">Let it through, flagged</option>
-                      <option value="block">Block the application</option>
-                    </Select>
-                  </Field>
-                  <Field label="Questions for this post" htmlFor="questions" hint="One per line. End a line with * to make it required.">
+                  <Field label="Written questions" htmlFor="questions" className="sm:col-span-2" hint="One per line. End a line with * to make it required. The form always asks for contact details, a CV and two references.">
                     <Textarea placeholder="When could you join if selected? *" id="questions" name="questions" rows={4} defaultValue={ad.questions.map((q) => `${q.label}${q.required ? " *" : ""}`).join("\n")} />
                   </Field>
                   <Field label="Extra uploads for this post" htmlFor="extraUploads" hint="One per line. End a line with * to make it required.">
@@ -143,7 +144,7 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
               </fieldset>
               {editable && (
                 <div>
-                  <SubmitButton>Save ad</SubmitButton>
+                  <SubmitButton>{ad.status === "published" ? "Save and update the live ad" : "Save ad"}</SubmitButton>
                 </div>
               )}
             </ActionForm>

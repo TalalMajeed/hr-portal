@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { maxUploadBytes } from "@/lib/uploads";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { ArrowRight, Briefcase, CalendarDays, FilePen, FileUp, Gift, ListTodo, UserRound } from "lucide-react";
+import { Briefcase, CalendarDays, FilePen, FileUp, Gift, ListTodo } from "lucide-react";
 import { db } from "@/lib/db";
 import { adverts, applications, documentRequests, events, offers, positions, type ApplicationStatus } from "@/lib/db/schema";
-import { advertIsOpen, getProfile, invitationCutoff, profileDocuments, profileProgress } from "@/lib/candidate";
+import { advertIsOpen, getProfile, invitationCutoff } from "@/lib/candidate";
 import { ACCEPT_ATTR } from "@/lib/uploads";
-import { firstName, formatDate, formatDateTime, formatShortDate, relativeDays } from "@/lib/format";
+import { firstName, formatDate, formatShortDate, relativeDays } from "@/lib/format";
 import { fulfilDocumentRequestAction, withdrawApplicationAction } from "@/actions/candidate";
 import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -25,13 +24,14 @@ import { cn } from "@/components/ui/cn";
 import { InvitationCard } from "@/components/candidate/invitation-card";
 import { OfferCard } from "@/components/candidate/offer-card";
 import { TodoItem, TodoList } from "@/components/dashboard/role-todo";
-import { ProfileChecklist } from "@/components/candidate/profile-checklist";
+import { closingDate, closingText } from "@/lib/closing";
 import { ClickableRow } from "@/components/ui/clickable-row";
-import { Notice } from "@/components/ui/notice";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 const STEPS = ["Applied", "Under review", "Shortlisted", "Interview", "Decision"];
+
+const sentence = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 /** Where an application sits on the five steps a candidate sees. */
 function stepOf(status: ApplicationStatus) {
@@ -72,32 +72,6 @@ function Steps({ status }: { status: ApplicationStatus }) {
 export default async function CandidateDashboard() {
   const user = await requireUser(["candidate"]);
   const profile = await getProfile(user.id);
-  const progress = profileProgress(user, profile, await profileDocuments(user.id));
-
-  // Until the profile is complete, the dashboard is the list of steps; the rest opens after.
-  if (!progress.complete) {
-    const left = progress.items.filter((i) => i.required && !i.done);
-    return (
-      <>
-        <PageHeader
-          title={`Welcome, ${firstName(user.name)}`}
-          description="Complete your profile once and use it for every application. These are the steps; each one opens its section of My profile."
-          actions={
-            <ButtonLink href={`/me/profile#${left[0]?.section ?? "personal"}`}>
-              {progress.done === 0 ? "Start my profile" : "Continue my profile"} <ArrowRight aria-hidden />
-            </ButtonLink>
-          }
-        />
-        <div className="grid gap-6">
-          <Notice tone="info" title={`${progress.done} of ${progress.total} required steps done`}>
-            {left.length === 1 ? `One step left: ${left[0].label.toLowerCase()}.` : `${left.length} steps left.`} Applications and the rest of the portal open once every
-            required step is done. Everything saves as you go, so you can stop and come back.
-          </Notice>
-          <ProfileChecklist items={progress.items} limitMb={(await maxUploadBytes()) / 1024 / 1024} />
-        </div>
-      </>
-    );
-  }
   const apps = await db
     .select({ app: applications, position: positions, advert: adverts })
     .from(applications)
@@ -128,11 +102,9 @@ export default async function CandidateDashboard() {
   const submitted = apps.filter((a) => a.app.status !== "draft");
   const active = submitted.filter((a) => !["withdrawn", "not_selected"].includes(a.app.status));
 
-  // Every required item is done by now; the rest are optional extras.
-  const optional = progress.items.filter((i) => !i.required && !i.done).map((i) => i.label.toLowerCase());
   const nextSession = invitations.find((e) => e.status === "confirmed" || e.status === "invited");
 
-  const todoCount = openOffers.length + needsReply.length + requests.length + drafts.length ;
+  const todoCount = openOffers.length + needsReply.length + requests.length + drafts.length;
 
   return (
     <>
@@ -157,7 +129,6 @@ export default async function CandidateDashboard() {
             tone={nextSession?.status === "invited" ? "warning" : "teal"}
           />
           <Stat label="To do" value={todoCount} hint={todoCount ? "Listed below" : "You're all caught up"} icon={<ListTodo />} tone={todoCount ? "warning" : "success"} />
-          <Stat label="Profile" value="Complete" hint={optional.length ? `Optional: ${optional.join(", ")}` : "Every section filled in"} icon={<UserRound />} href="/me/profile" tone="success" />
         </StatGrid>
 
         <Card>
@@ -194,7 +165,7 @@ export default async function CandidateDashboard() {
                   key={`draft-${app.id}`}
                   icon={<FilePen />}
                   title={`Finish your application: ${position.title}`}
-                  meta={advert ? `Closes ${formatDateTime(advert.closingAt)} PKT (${relativeDays(advert.closingAt)})` : undefined}
+                  meta={advert ? sentence(closingText(advert.closingAt)) : undefined}
                 >
                   <ButtonLink href={`/me/apply/${position.code}`} size="sm">
                     Continue application
@@ -230,7 +201,7 @@ export default async function CandidateDashboard() {
           {apps.length === 0 ? (
             <div className="p-5">
               <EmptyState title="You haven't applied yet" action={<ButtonLink href="/#positions">See open positions</ButtonLink>}>
-                Your profile is reused for every application, so applying takes a few minutes once it&apos;s complete.
+                Applying is one page: your contact details, CV, written answers and two references.
               </EmptyState>
             </div>
           ) : (
@@ -243,7 +214,7 @@ export default async function CandidateDashboard() {
                     </Link>
                     <p className="text-sm text-muted">
                       {position.department} · started {formatShortDate(app.createdAt)} · not submitted yet
-                      {advert ? ` · closes ${formatDate(advert.closingAt)} (${relativeDays(advert.closingAt)})` : ""}
+                      {advert ? ` · ${closingText(advert.closingAt)}` : ""}
                     </p>
                   </div>
                   <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
@@ -266,7 +237,7 @@ export default async function CandidateDashboard() {
                     <p className="font-medium text-ink">{position.title}</p>
                     <p className="text-sm text-muted">
                       {position.department} · started {formatShortDate(app.createdAt)}
-                      {advert ? ` · closed ${formatDate(advert.closingAt)}` : ""}
+                      {advert ? ` · closed ${closingDate(advert.closingAt)}` : ""}
                     </p>
                   </div>
                   <Badge>Closed before you submitted</Badge>

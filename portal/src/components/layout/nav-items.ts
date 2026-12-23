@@ -85,7 +85,7 @@ const SECTIONS: Section[] = [
     exact: true,
     pages: [{ href: "/me", label: "Dashboard", icon: "home", description: "Your next steps, applications and invitations" }],
   },
-  { key: "profile", label: "My profile", icon: "user", roles: ["candidate"], pages: [{ href: "/me/profile", label: "My profile", icon: "user", description: "Qualifications, experience and documents" }] },
+  { key: "profile", label: "My profile", icon: "user", roles: ["candidate"], pages: [{ href: "/me/profile", label: "My profile", icon: "user", description: "Contact details, CV and references" }] },
   { key: "careers", label: "Browse jobs", icon: "search", roles: ["candidate"], pages: [{ href: "/#positions", label: "Browse jobs", icon: "search", description: "Open positions at DU" }] },
 ];
 

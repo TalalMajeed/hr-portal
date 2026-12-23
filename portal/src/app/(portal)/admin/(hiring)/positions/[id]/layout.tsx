@@ -4,6 +4,7 @@ import { applications, events, panels } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
 import { STAFF_ROLES } from "@/lib/constants";
+import { approvalsRequired } from "@/lib/workflow";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabNav } from "@/components/ui/tab-nav";
 import { StageTracker } from "@/components/ui/stage-tracker";
@@ -15,6 +16,7 @@ export default async function PositionLayout({ children, params }: LayoutProps<"
   const user = await requireUser(STAFF_ROLES);
   const { id } = await params;
   const p = await positionForPage(user, id);
+  const approvals = await approvalsRequired();
   const base = `/admin/positions/${p.id}`;
   const appCount = (await db.select({ n: count() }).from(applications).where(eq(applications.positionId, p.id)))[0]?.n ?? 0;
   const panelCount = (await db.select({ n: count() }).from(panels).where(eq(panels.positionId, p.id)))[0]?.n ?? 0;
@@ -25,12 +27,12 @@ export default async function PositionLayout({ children, params }: LayoutProps<"
       <PageHeader
         crumbs={[{ label: "Positions", href: "/admin/positions" }, { label: p.code }]}
         title={p.title}
-        description={`${p.department} · ${p.type === "faculty" ? "Faculty" : "Administrative"} · ${p.grade} · ${p.posts} ${p.posts === 1 ? "post" : "posts"}`}
+        description={[p.department, p.type === "faculty" ? "Faculty" : "Administrative", p.grade, `${p.posts} ${p.posts === 1 ? "post" : "posts"}`].filter(Boolean).join(" · ")}
         meta={
           <>
-            <ApprovalBadge status={p.approvalStatus} />
+            {approvals && <ApprovalBadge status={p.approvalStatus} />}
             {p.status !== "active" && <Badge tone={p.status === "filled" ? "success" : "neutral"}>{p.status === "on_hold" ? "On hold" : p.status[0].toUpperCase() + p.status.slice(1)}</Badge>}
-            {p.shortlistApproved && <Badge tone="success">Shortlist approved</Badge>}
+            {p.shortlistApproved && <Badge tone="success">{approvals ? "Shortlist approved" : "Shortlist confirmed"}</Badge>}
           </>
         }
       />

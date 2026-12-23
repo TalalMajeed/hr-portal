@@ -7,7 +7,8 @@ import { adverts, applications, positions, users } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { advertIsOpen } from "@/lib/candidate";
 import { DEGREE_LEVELS } from "@/lib/constants";
-import { formatDateTime, formatShortDate } from "@/lib/format";
+import { closingText } from "@/lib/closing";
+import { formatShortDate } from "@/lib/format";
 import { ACCEPT_ATTR } from "@/lib/uploads";
 import { uploadAgencyCandidateAction } from "@/actions/agency";
 import { PageHeader } from "@/components/ui/page-header";
@@ -47,7 +48,7 @@ export default async function AgencyPositionPage({ params }: PageProps<"/agency/
       <PageHeader
         crumbs={[{ label: "Open positions", href: "/agency" }, { label: p.code }]}
         title={p.title}
-        description={`${p.department} · ${p.grade} · closes ${formatDateTime(a.closingAt)} PKT`}
+        description={`${[p.department, p.grade].filter(Boolean).join(" · ")} · ${closingText(a.closingAt)}`}
       />
       <div className="grid gap-5">
         {!open && (

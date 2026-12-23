@@ -19,6 +19,10 @@ Each position moves through ten stages:
 9. Evaluation: scores and panel consensus
 10. Selection Board: pack, recommendation, offer
 
+Approvals are off by default: a super admin or HR publishes an ad in one step, and applications go straight to shortlisting. To bring back the HR and Executive Director approval steps, tick the approvals box under Administration, Settings.
+
+A candidate opens an ad, creates an account, and applies on one page: contact details, CV, the ad's written questions and two references.
+
 Roles: super admin, Executive Director, HR officer, hiring lead, shortlisting reviewer, panel member, Selection Board member, headhunter or agency, and candidate. External reviewers and panelists work through secure links without full accounts.
 
 Out of scope for now: payroll, onboarding after an offer is accepted, and student admissions.
@@ -103,6 +107,7 @@ Run these from `portal/`:
 | `npm run db:reset:dev` | Rebuild the local database with mock data (local databases only) |
 | `npm run db:seed:dev` | Only the development accounts, no mock data (local databases only) |
 | `npm run db:reset:empty` | Empty local database with only templates, settings and the development super admin |
+| `npm run ads:founding` | Load the six founding faculty ads as drafts; add `-- --publish` to put them live. Uses whatever `DATABASE_URL` points to |
 | `npm run db:studio` | Browse the database |
 | `npm run build` | Build for production |
 | `npm run start` | Serve the production build |

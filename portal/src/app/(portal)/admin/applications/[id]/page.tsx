@@ -120,7 +120,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
           <>
             <ApplicationStatusBadge status={app.status} />
             <ListStatusBadge status={app.listStatus} />
-            <EligibilityBadge passed={eligible} overridden={!!app.eligibilityOverride} />
+            {!!app.eligibility?.items.length && <EligibilityBadge passed={eligible} overridden={!!app.eligibilityOverride} />}
             <Badge tone={app.source === "direct" ? "neutral" : "sand"}>
               {app.source === "agency" ? `Agency: ${agency?.organisation || agency?.name || "unknown"}` : app.source === "referral" ? "Referral" : "Direct"}
             </Badge>
@@ -146,54 +146,58 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="grid min-w-0 content-start gap-6">
-          <Card>
-            <CardHeader title="Eligibility check" description="Checked against the post's criteria when the application was submitted." />
-            <CardBody className="grid gap-4">
-              {app.eligibility?.items.length ? (
-                <ul className="grid gap-2">
-                  {app.eligibility.items.map((i) => (
-                    <li key={i.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-line px-3 py-2.5">
-                      <span className="min-w-0">
-                        <span className="block font-medium">{i.label}</span>
-                        <span className="block text-sm text-muted">{i.note}</span>
-                      </span>
-                      <span className="flex flex-wrap gap-2">
-                        <Badge tone={i.mandatory ? "teal" : "neutral"}>{i.mandatory ? "Mandatory" : "Desirable"}</Badge>
-                        <Badge tone={i.met ? "success" : i.mandatory ? "danger" : "warning"}>{i.met ? "Met" : "Not met"}</Badge>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted">This post had no criteria when the application came in.</p>
-              )}
-              {app.eligibilityOverride && (
-                <Notice tone="info" title={`HR override: ${app.eligibilityOverride === "met" ? "meets criteria" : "does not meet criteria"}`}>
-                  {app.overrideReason}
-                </Notice>
-              )}
-              <ActionForm action={overrideEligibilityAction} className="grid gap-3 border-t border-line pt-4">
-                <input type="hidden" name="applicationId" value={app.id} />
-                <FormGrid>
-                  <Field label="Override the result" htmlFor="ov-value">
-                    <Select id="ov-value" name="value" defaultValue={app.eligibilityOverride ?? "met"}>
-                      <option value="met">Meets criteria</option>
-                      <option value="not_met">Does not meet criteria</option>
-                      <option value="clear">Remove override</option>
-                    </Select>
-                  </Field>
-                  <Field label="Reason" htmlFor="ov-reason">
-                    <Input placeholder="Say why, briefly" id="ov-reason" name="reason" defaultValue={app.overrideReason} />
-                  </Field>
-                </FormGrid>
-                <div>
-                  <SubmitButton variant="secondary" size="sm">
-                    Save override
-                  </SubmitButton>
-                </div>
-              </ActionForm>
-            </CardBody>
-          </Card>
+          <ProfileView snapshot={app.snapshot ?? await buildSnapshot(candidate.id)} answers={app.answers} questions={advert?.questions ?? []} />
+
+          {!!app.eligibility?.items.length && (
+            <Card>
+              <CardHeader title="Eligibility check" description="Checked against the post's criteria when the application was submitted." />
+              <CardBody className="grid gap-4">
+                {app.eligibility?.items.length ? (
+                  <ul className="grid gap-2">
+                    {app.eligibility.items.map((i) => (
+                      <li key={i.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-line px-3 py-2.5">
+                        <span className="min-w-0">
+                          <span className="block font-medium">{i.label}</span>
+                          <span className="block text-sm text-muted">{i.note}</span>
+                        </span>
+                        <span className="flex flex-wrap gap-2">
+                          <Badge tone={i.mandatory ? "teal" : "neutral"}>{i.mandatory ? "Mandatory" : "Desirable"}</Badge>
+                          <Badge tone={i.met ? "success" : i.mandatory ? "danger" : "warning"}>{i.met ? "Met" : "Not met"}</Badge>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted">This post had no criteria when the application came in.</p>
+                )}
+                {app.eligibilityOverride && (
+                  <Notice tone="info" title={`HR override: ${app.eligibilityOverride === "met" ? "meets criteria" : "does not meet criteria"}`}>
+                    {app.overrideReason}
+                  </Notice>
+                )}
+                <ActionForm action={overrideEligibilityAction} className="grid gap-3 border-t border-line pt-4">
+                  <input type="hidden" name="applicationId" value={app.id} />
+                  <FormGrid>
+                    <Field label="Override the result" htmlFor="ov-value">
+                      <Select id="ov-value" name="value" defaultValue={app.eligibilityOverride ?? "met"}>
+                        <option value="met">Meets criteria</option>
+                        <option value="not_met">Does not meet criteria</option>
+                        <option value="clear">Remove override</option>
+                      </Select>
+                    </Field>
+                    <Field label="Reason" htmlFor="ov-reason">
+                      <Input placeholder="Say why, briefly" id="ov-reason" name="reason" defaultValue={app.overrideReason} />
+                    </Field>
+                  </FormGrid>
+                  <div>
+                    <SubmitButton variant="secondary" size="sm">
+                      Save override
+                    </SubmitButton>
+                  </div>
+                </ActionForm>
+              </CardBody>
+            </Card>
+          )}
 
           <section className="overflow-hidden rounded-xl border border-line bg-white">
             <TableCard
@@ -285,14 +289,33 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
             </Card>
           )}
 
-          <ProfileView snapshot={app.snapshot ?? await buildSnapshot(candidate.id)} answers={app.answers} questions={advert?.questions ?? []} />
         </div>
 
         <div className="grid min-w-0 content-start gap-6">
           <Card>
-            <CardHeader title="Status" />
+            <CardHeader title="Decision" />
             <CardBody className="grid gap-5">
-              <ActionForm action={changeStatusAction} className="grid gap-3">
+              <ActionForm action={setListStatusAction} className="grid gap-3">
+                <input type="hidden" name="applicationId" value={app.id} />
+                <Field label="Shortlisting list" htmlFor="ls-status">
+                  <Select id="ls-status" name="listStatus" defaultValue={app.listStatus}>
+                    {Object.entries(LIST_STATUS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Reason (HR only)" htmlFor="ls-reason">
+                  <Input placeholder="Visible to HR only" id="ls-reason" name="reason" defaultValue={app.listReason} />
+                </Field>
+                <div>
+                  <SubmitButton size="sm">
+                    Save list
+                  </SubmitButton>
+                </div>
+              </ActionForm>
+              <ActionForm action={changeStatusAction} className="grid gap-3 border-t border-line pt-4">
                 <input type="hidden" name="applicationId" value={app.id} />
                 <Field label="Status the candidate sees" htmlFor="st-status">
                   <Select id="st-status" name="status" defaultValue={app.status}>
@@ -310,27 +333,7 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
                 </Field>
                 <Checkbox name="notify" defaultChecked label="Email the candidate" />
                 <div>
-                  <SubmitButton size="sm">Change status</SubmitButton>
-                </div>
-              </ActionForm>
-              <ActionForm action={setListStatusAction} className="grid gap-3 border-t border-line pt-4">
-                <input type="hidden" name="applicationId" value={app.id} />
-                <Field label="Shortlisting list" htmlFor="ls-status">
-                  <Select id="ls-status" name="listStatus" defaultValue={app.listStatus}>
-                    {Object.entries(LIST_STATUS).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Reason (HR only)" htmlFor="ls-reason">
-                  <Input placeholder="Visible to HR only" id="ls-reason" name="reason" defaultValue={app.listReason} />
-                </Field>
-                <div>
-                  <SubmitButton size="sm" variant="secondary">
-                    Save list
-                  </SubmitButton>
+                  <SubmitButton size="sm" variant="secondary">Change status</SubmitButton>
                 </div>
               </ActionForm>
             </CardBody>
