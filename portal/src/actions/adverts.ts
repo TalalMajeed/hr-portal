@@ -32,6 +32,7 @@ function refresh(id: number) {
   revalidatePath("/admin/approvals");
 }
 
+/** Reads a ListInput with Required ticks: an entry per line, required ones ending in " *". */
 function parseList<T extends { key: string; label: string; required: boolean }>(raw: string, prefix: string): T[] {
   return raw
     .split("\n")
@@ -39,7 +40,7 @@ function parseList<T extends { key: string; label: string; required: boolean }>(
     .filter(Boolean)
     .map((line, i) => {
       const required = line.endsWith("*");
-      return { key: `${prefix}${i + 1}`, label: line.replace(/\*$/, "").trim(), required } as T;
+      return { key: `${prefix}${i + 1}`, label: line.replace(/[\s*]+$/, ""), required } as T;
     });
 }
 
@@ -122,12 +123,15 @@ export async function saveAdvertAction(_: ActionState, fd: FormData): Promise<Ac
     if (ad.status === "published" && (await approvalsRequired())) return fail("Unpublish the ad to edit it.");
     const closingAt = pktInputToIso(str(fd, "closingAt")) || ROLLING_CLOSING;
     if (ad.status === "published" && closingAt <= new Date().toISOString()) return fail("Pick a closing date in the future, or close the ad with Close now.");
-    const questions = parseList<AdvertQuestion>(str(fd, "questions"), "q");
+    let questions = parseList<AdvertQuestion>(str(fd, "questions"), "q");
     const label = (qs: AdvertQuestion[]) => JSON.stringify(qs.map((q) => q.label));
     if (label(questions) !== label(ad.questions)) {
       // Answers are kept by question number, so changing the list would put them under the wrong question.
       const sent = await db.select({ id: applications.id }).from(applications).where(and(eq(applications.positionId, p.id), ne(applications.status, "draft"))).limit(1);
       if (sent.length) return fail("Applications have already come in, so the questions can't change. You can still edit the ad text and the closing date.");
+    } else {
+      // Same questions: keep their keys, so answers already given stay attached.
+      questions = questions.map((q, i) => ({ ...q, key: ad.questions[i].key }));
     }
     const body = str(fd, "body");
     if (body.length < 50) return fail("The ad text is too short.");

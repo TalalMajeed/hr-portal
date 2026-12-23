@@ -27,7 +27,7 @@ export function bool(fd: FormData, key: string) {
   return v === "on" || v === "true" || v === "1";
 }
 
-/** Splits a textarea into non-empty lines. */
+/** Reads a ListInput: one entry per line, empty ones dropped. */
 export function lines(fd: FormData, key: string) {
   return str(fd, key)
     .split("\n")

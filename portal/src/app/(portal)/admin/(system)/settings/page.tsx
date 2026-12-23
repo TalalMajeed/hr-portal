@@ -10,7 +10,8 @@ import { DialogButton, ModalBody } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
-import { Checkbox, Field, FormGrid, Input, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, FormGrid, Input } from "@/components/ui/field";
+import { ListInput } from "@/components/ui/list-input";
 import { FACULTY_RANKS } from "@/lib/constants";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonAnchor } from "@/components/ui/button";
@@ -40,14 +41,8 @@ export default async function SettingsPage() {
               <Field label="Send emails from" htmlFor="from_address" hint="Candidates see this as the sender">
                 <Input placeholder="careers@du.edu.pk" id="from_address" name="from_address" type="email" defaultValue={s.from_address ?? "careers@du.edu.pk"} />
               </Field>
-              <Field label="Faculty ranks" htmlFor="faculty_ranks" hint="One rank per line. HR picks from these when creating a faculty position, or types another under Other.">
-                <Textarea
-                  id="faculty_ranks"
-                  name="faculty_ranks"
-                  rows={6}
-                  placeholder={"For example:\nLecturer\nAssistant Professor"}
-                  defaultValue={s.faculty_ranks ?? FACULTY_RANKS.join("\n")}
-                />
+              <Field label="Faculty ranks" htmlFor="faculty_ranks" hint="HR picks from these when creating a faculty position, or types another under Other.">
+                <ListInput id="faculty_ranks" name="faculty_ranks" itemLabel="rank" items={(s.faculty_ranks?.split("\n") ?? FACULTY_RANKS).map((label) => ({ label }))} placeholder="For example: Assistant Professor" />
               </Field>
               <Checkbox
                 name="approvals_required"

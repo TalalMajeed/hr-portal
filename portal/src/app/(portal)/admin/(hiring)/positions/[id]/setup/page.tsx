@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Checkbox, Field, FormGrid, Input, Select, Textarea } from "@/components/ui/field";
+import { ListInput } from "@/components/ui/list-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { DialogButton, ModalBody } from "@/components/ui/modal";
@@ -164,17 +165,17 @@ export default async function SetupPage({ params }: PageProps<"/admin/positions/
                 <Textarea placeholder="Two or three sentences about the role" id="summary" name="summary" rows={3} defaultValue={jd.summary} />
               </Field>
               <FormGrid>
-                <Field label="Duties" htmlFor="duties" hint="One per line">
-                  <Textarea placeholder="One per line, for example: Teach undergraduate courses" id="duties" name="duties" rows={6} defaultValue={jd.duties.join("\n")} />
+                <Field label="Duties" htmlFor="duties">
+                  <ListInput id="duties" name="duties" itemLabel="duty" items={jd.duties.map((label) => ({ label }))} placeholder="For example: Teach undergraduate courses" />
                 </Field>
-                <Field label="Skills" htmlFor="skills" hint="One per line">
-                  <Textarea placeholder="One per line, for example: Teaching" id="skills" name="skills" rows={6} defaultValue={jd.skills.join("\n")} />
+                <Field label="Skills" htmlFor="skills">
+                  <ListInput id="skills" name="skills" itemLabel="skill" items={jd.skills.map((label) => ({ label }))} placeholder="For example: Teaching" />
                 </Field>
-                <Field label="Required qualifications" htmlFor="requiredQualifications" hint="One per line">
-                  <Textarea placeholder="One per line, for example: PhD in Mathematics" id="requiredQualifications" name="requiredQualifications" rows={4} defaultValue={jd.requiredQualifications.join("\n")} />
+                <Field label="Required qualifications" htmlFor="requiredQualifications">
+                  <ListInput id="requiredQualifications" name="requiredQualifications" itemLabel="qualification" items={jd.requiredQualifications.map((label) => ({ label }))} placeholder="For example: PhD in Mathematics" />
                 </Field>
-                <Field label="Preferred qualifications" htmlFor="preferredQualifications" hint="One per line">
-                  <Textarea placeholder="One per line, for example: Postdoctoral experience" id="preferredQualifications" name="preferredQualifications" rows={4} defaultValue={jd.preferredQualifications.join("\n")} />
+                <Field label="Preferred qualifications" htmlFor="preferredQualifications">
+                  <ListInput id="preferredQualifications" name="preferredQualifications" itemLabel="qualification" items={jd.preferredQualifications.map((label) => ({ label }))} placeholder="For example: Postdoctoral experience" />
                 </Field>
               </FormGrid>
               <Field label="Experience" htmlFor="experience">

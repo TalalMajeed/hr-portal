@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { Criterion, CriterionType } from "@/lib/db/schema";
 import { Field, Input, Select } from "@/components/ui/field";
+import { ListInput } from "@/components/ui/list-input";
 import { Button } from "@/components/ui/button";
 import { useFormResync } from "@/components/ui/use-form-resync";
 
@@ -66,8 +67,15 @@ export function CriteriaEditor({
                         ))}
                       </Select>
                     </Field>
-                    <Field label="Field of study" htmlFor={`c-field-${i}`} hint="Comma separated; blank means any">
-                      <Input id={`c-field-${i}`} value={c.field ?? ""} onChange={(e) => update(i, { field: e.target.value })} placeholder="mathematics, statistics" />
+                    <Field label="Field of study" htmlFor={`c-field-${i}`} hint="Leave empty to accept any field">
+                      <ListInput
+                        id={`c-field-${i}`}
+                        itemLabel="field"
+                        items={(c.field ?? "").split(",").map((f) => ({ label: f.trim() })).filter((f) => f.label)}
+                        onChange={(fields) => update(i, { field: fields.join(", ") })}
+                        placeholder="For example: Mathematics"
+                        splitOnComma
+                      />
                     </Field>
                   </>
                 )}

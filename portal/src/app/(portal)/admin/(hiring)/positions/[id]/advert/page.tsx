@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { ExternalLink, FileDown, Image as ImageIcon } from "lucide-react";
 import { db } from "@/lib/db";
-import { adverts, advertRuns } from "@/lib/db/schema";
+import { adverts, advertRuns, applications } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { positionForPage } from "@/lib/access";
 import { closeExpiredAdverts } from "@/lib/adverts";
@@ -14,6 +14,7 @@ import { addAdvertRunAction, advertLifecycleAction, closingRemindersAction, adve
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field, FormGrid, Input, Select, Textarea } from "@/components/ui/field";
+import { ListInput } from "@/components/ui/list-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ButtonAnchor } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -69,6 +70,9 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
   const statusSteps = allSteps.filter((s) => s.who);
 
   const editable = isHr && ad.status !== "archived" && (ad.status !== "published" || !approvals);
+
+  // Answers are kept by question number, so the questions lock once anyone has applied.
+  const applied = (await db.select({ id: applications.id }).from(applications).where(and(eq(applications.positionId, p.id), ne(applications.status, "draft"))).limit(1)).length > 0;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -134,11 +138,11 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
                   <Field label="Closing date and time (PKT)" htmlFor="closingAt" hint="Leave empty for a rolling basis">
                     <Input id="closingAt" name="closingAt" type="datetime-local" defaultValue={isRolling(ad.closingAt) ? "" : isoToPktInput(ad.closingAt)} />
                   </Field>
-                  <Field label="Written questions" htmlFor="questions" className="sm:col-span-2" hint="One per line. End a line with * to make it required. The form always asks for contact details, a CV and two references.">
-                    <Textarea placeholder="When could you join if selected? *" id="questions" name="questions" rows={4} defaultValue={ad.questions.map((q) => `${q.label}${q.required ? " *" : ""}`).join("\n")} />
+                  <Field label="Written questions" htmlFor="questions" className="sm:col-span-2" hint={applied ? "Applications have already come in, so the questions can't change." : "The form always asks for contact details, a CV and two references."}>
+                    <ListInput id="questions" name="questions" itemLabel="question" items={ad.questions} placeholder="For example: When could you join if selected?" withRequired locked={applied} />
                   </Field>
-                  <Field label="Extra uploads for this post" htmlFor="extraUploads" hint="One per line. End a line with * to make it required.">
-                    <Textarea placeholder="Teaching portfolio *" id="extraUploads" name="extraUploads" rows={4} defaultValue={ad.extraUploads.map((q) => `${q.label}${q.required ? " *" : ""}`).join("\n")} />
+                  <Field label="Extra uploads for this post" htmlFor="extraUploads" className="sm:col-span-2" hint="Files candidates attach besides their CV.">
+                    <ListInput id="extraUploads" name="extraUploads" itemLabel="upload" items={ad.extraUploads} placeholder="For example: Teaching portfolio" withRequired />
                   </Field>
                 </FormGrid>
               </fieldset>

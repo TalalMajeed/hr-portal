@@ -4,6 +4,7 @@ import { DOCUMENT_KINDS } from "@/lib/constants";
 import { saveJdTemplateAction } from "@/actions/admin";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Checkbox, Field, FormGrid, Input, Textarea } from "@/components/ui/field";
+import { ListInput } from "@/components/ui/list-input";
 import { Wizard } from "@/components/ui/wizard";
 
 /** A4: a job description template, created or edited step by step in a popup. */
@@ -52,11 +53,11 @@ export function JdTemplateWizard({ t }: { t?: typeof jdTemplates.$inferSelect })
                 <Textarea placeholder="Two or three sentences about the role" id={id("summary")} name="summary" rows={3} defaultValue={c?.summary} />
               </Field>
               <FormGrid>
-                <Field label="Duties" hint="One per line" htmlFor={id("duties")}>
-                  <Textarea placeholder="One per line, for example: Teach undergraduate courses" id={id("duties")} name="duties" rows={6} defaultValue={c?.duties.join("\n")} />
+                <Field label="Duties" htmlFor={id("duties")}>
+                  <ListInput id={id("duties")} name="duties" itemLabel="duty" items={(c?.duties ?? []).map((label) => ({ label }))} placeholder="For example: Teach undergraduate courses" reviewLabel="Duties" />
                 </Field>
-                <Field label="Skills" hint="One per line" htmlFor={id("skills")}>
-                  <Textarea placeholder="One per line, for example: Teaching" id={id("skills")} name="skills" rows={6} defaultValue={c?.skills.join("\n")} />
+                <Field label="Skills" htmlFor={id("skills")}>
+                  <ListInput id={id("skills")} name="skills" itemLabel="skill" items={(c?.skills ?? []).map((label) => ({ label }))} placeholder="For example: Teaching" reviewLabel="Skills" />
                 </Field>
               </FormGrid>
             </>
@@ -70,11 +71,11 @@ export function JdTemplateWizard({ t }: { t?: typeof jdTemplates.$inferSelect })
           content: (
             <>
               <FormGrid>
-                <Field label="Required qualifications" hint="One per line" htmlFor={id("required")}>
-                  <Textarea placeholder="One per line, for example: PhD in Mathematics" id={id("required")} name="requiredQualifications" rows={5} defaultValue={c?.requiredQualifications.join("\n")} />
+                <Field label="Required qualifications" htmlFor={id("required")}>
+                  <ListInput id={id("required")} name="requiredQualifications" itemLabel="qualification" items={(c?.requiredQualifications ?? []).map((label) => ({ label }))} placeholder="For example: PhD in Mathematics" reviewLabel="Required qualifications" />
                 </Field>
-                <Field label="Preferred qualifications" hint="One per line" htmlFor={id("preferred")}>
-                  <Textarea placeholder="One per line, for example: Postdoctoral experience" id={id("preferred")} name="preferredQualifications" rows={5} defaultValue={c?.preferredQualifications.join("\n")} />
+                <Field label="Preferred qualifications" htmlFor={id("preferred")}>
+                  <ListInput id={id("preferred")} name="preferredQualifications" itemLabel="qualification" items={(c?.preferredQualifications ?? []).map((label) => ({ label }))} placeholder="For example: Postdoctoral experience" reviewLabel="Preferred qualifications" />
                 </Field>
               </FormGrid>
               <Field label="Experience" htmlFor={id("experience")}>

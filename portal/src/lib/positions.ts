@@ -24,7 +24,7 @@ type DocMap = {
   rubric: RubricContent;
 };
 
-/** The faculty ranks HR picks from, kept by the super admin in Settings. One rank per line. */
+/** The faculty ranks HR picks from, kept by the super admin in Settings. Stored one per line. */
 export async function facultyRanks() {
   const row = (await db.select().from(settings).where(eq(settings.key, "faculty_ranks")))[0];
   const list = (row?.value ?? "").split("\n").map((r) => r.trim()).filter(Boolean);

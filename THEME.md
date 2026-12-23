@@ -71,6 +71,8 @@ Nothing is smaller than 13 px. Never use arbitrary pixel sizes except the two ab
 
 Inputs and selects are 36 px tall on desktop (40 px on phones), radius 4 px, `line` border, no shadow. Every text input and textarea has a placeholder showing an example value ("For example: Mathematics", "+92 300 1234567") or a short instruction; date pickers are the only exception, because browsers don't show placeholders there. Focus: the border turns teal and thickens to 2 px on the inside. No outer ring or halo around fields. Labels 13 px medium above the field, hints 13 px muted below, errors 13 px medium in danger red. Checkboxes and radios are 16 px in teal.
 
+A list of short entries (written questions, duties, skills, qualifications, ranks) is a `ListInput`: one box per entry, a bin to remove it, an "Add question" style button under the list, and a Required tick where an entry can be optional. Never ask people to write one item per line or to type a symbol that means something.
+
 Phone numbers and CNICs format themselves as people type (`PhoneInput`, `CnicInput`): a phone becomes "+92 300 1234567", with the country read from the code (or from the browser's time zone for a local number starting 0) and its two-letter code shown muted at the right of the field; a CNIC gets its dashes, "12345-1234567-1". Forms that save as people type say nothing while they save; only a failed save shows a line, in danger red.
 
 ## Focus
