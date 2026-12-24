@@ -1,14 +1,15 @@
 "use client";
 
-import { PhoneInput } from "@/components/ui/formatted-input";
 import { useRef, useState } from "react";
 import type { ActionState } from "@/lib/action-state";
-import { Field, FormGrid, Input, Select } from "@/components/ui/field";
+import { Field, Select } from "@/components/ui/field";
+import type { CandidateDetails } from "@/lib/candidate-details";
+import { EducationFields, JobFields, PersonalFields } from "./detail-fields";
 import { SaveStatus, useAutosave } from "@/components/ui/autosave";
 
-export type PersonalValues = { name: string; email: string; phone: string; timezone: string };
+export type PersonalValues = CandidateDetails & { name: string; email: string; phone: string; timezone: string };
 
-/** Contact details: the only personal information DU asks a candidate for. */
+/** The same personal, education and job details as the application form. */
 export function PersonalForm({
   values,
   action,
@@ -42,26 +43,24 @@ export function PersonalForm({
       }}
     >
       <SaveStatus state={quiet ? { status: "idle" } : state} />
-      <FormGrid>
-        <Field label="Full name" htmlFor="name" error={err.name} required>
-          <Input placeholder="For example: Ayesha Khan" id="name" name="name" autoComplete="name" defaultValue={values.name} aria-invalid={!!err.name} />
-        </Field>
-        <Field label="Email" htmlFor="email" hint="Your sign-in email. Contact HR to change it.">
-          <Input placeholder="name@example.com" id="email" value={values.email} disabled readOnly />
-        </Field>
-        <Field label="Mobile number" htmlFor="phone" error={err.phone} required>
-          <PhoneInput placeholder="+92 300 1234567" id="phone" name="phone" defaultValue={values.phone} aria-invalid={!!err.phone} />
-        </Field>
-        <Field label="Time zone" htmlFor="timezone" hint="Interview times are shown in Pakistan time and in this zone.">
-          <Select id="timezone" name="timezone" defaultValue={values.timezone}>
-            {timezones.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </FormGrid>
+      <PersonalFields values={values} err={err} />
+      <Field label="Time zone" htmlFor="timezone" hint="Interview times are shown in Pakistan time and in this zone.">
+        <Select id="timezone" name="timezone" defaultValue={values.timezone}>
+          {timezones.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <section className="grid gap-4 border-t border-line pt-5">
+        <h3 className="text-lg font-semibold">Education</h3>
+        <EducationFields values={values} err={err} />
+      </section>
+      <section className="grid gap-4 border-t border-line pt-5">
+        <h3 className="text-lg font-semibold">Current job</h3>
+        <JobFields values={values} err={err} />
+      </section>
     </form>
   );
 }

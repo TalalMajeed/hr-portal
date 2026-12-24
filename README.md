@@ -21,7 +21,7 @@ Each position moves through ten stages:
 
 Approvals are off by default: a super admin or HR publishes an ad in one step, and applications go straight to shortlisting. To bring back the HR and Executive Director approval steps, tick the approvals box under Administration, Settings.
 
-A candidate opens an ad, creates an account, and applies on one page: contact details, CV, the ad's written questions and two references.
+A candidate opens an ad, creates an account, and applies on one page: personal information (with CNIC, or passport for people without one), education, current job, CV, the ad's written questions and two references.
 
 Roles: super admin, Executive Director, HR officer, hiring lead, shortlisting reviewer, panel member, Selection Board member, headhunter or agency, and candidate. External reviewers and panelists work through secure links without full accounts.
 

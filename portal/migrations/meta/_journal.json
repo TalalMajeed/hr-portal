@@ -43,6 +43,13 @@
       "when": 1796583030891,
       "tag": "0005_panel_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798103462596,
+      "tag": "0006_candidate_details",
+      "breakpoints": true
     }
   ]
 }

@@ -138,7 +138,7 @@ export default async function AdvertPage({ params }: PageProps<"/admin/positions
                   <Field label="Closing date and time (PKT)" htmlFor="closingAt" hint="Leave empty for a rolling basis">
                     <Input id="closingAt" name="closingAt" type="datetime-local" defaultValue={isRolling(ad.closingAt) ? "" : isoToPktInput(ad.closingAt)} />
                   </Field>
-                  <Field label="Written questions" htmlFor="questions" className="sm:col-span-2" hint={applied ? "Applications have already come in, so the questions can't change." : "The form always asks for contact details, a CV and two references."}>
+                  <Field label="Written questions" htmlFor="questions" className="sm:col-span-2" hint={applied ? "Applications have already come in, so the questions can't change." : "The form always asks for personal details, education, current job, a CV and two references."}>
                     <ListInput id="questions" name="questions" itemLabel="question" items={ad.questions} placeholder="For example: When could you join if selected?" withRequired locked={applied} />
                   </Field>
                   <Field label="Extra uploads for this post" htmlFor="extraUploads" className="sm:col-span-2" hint="Files candidates attach besides their CV.">

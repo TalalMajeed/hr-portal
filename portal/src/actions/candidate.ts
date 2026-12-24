@@ -22,6 +22,7 @@ import { assertUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { sendTemplate } from "@/lib/email";
 import { buildSnapshot, nextAppNo, setApplicationStatus } from "@/lib/applications";
+import { readDetails } from "@/lib/candidate-details";
 import { ANSWER_MAX, REFERENCES_NEEDED } from "@/lib/apply";
 import { setStage } from "@/lib/positions";
 import { isFile, saveUpload } from "@/lib/uploads";
@@ -59,16 +60,17 @@ async function saveProfile(userId: number, values: Partial<typeof candidateProfi
 }
 
 /**
- * Saves contact details as the candidate types. Fields that pass are saved; fields that don't
- * keep their last saved value and come back as field errors.
+ * Saves personal, education and job details as the candidate types. A name or phone number that
+ * doesn't pass keeps its last saved value; every problem comes back as a field error.
  */
 export async function savePersonalAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safe(async () => {
     const user = await assertUser(["candidate"]);
-    const fieldErrors = await saveContact(user.id, fd);
+    const details = readDetails(fd, await getProfile(user.id));
+    const fieldErrors = { ...details.errors, ...(await saveContact(user.id, fd)) };
     const timezone = str(fd, "timezone");
-    await saveProfile(user.id, { timezone: TIMEZONES.some((t) => t.value === timezone) ? timezone : "Asia/Karachi" });
-    await audit(user.id, "profile_updated", "user", user.id, "contact details");
+    await saveProfile(user.id, { ...details.values, timezone: TIMEZONES.some((t) => t.value === timezone) ? timezone : "Asia/Karachi" });
+    await audit(user.id, "profile_updated", "user", user.id, "personal, education and job details");
     revalidatePath("/me/profile");
     if (Object.keys(fieldErrors).length) return fail("Saved, except the fields marked below.", fieldErrors);
     return done("Saved.");
@@ -200,8 +202,10 @@ export async function saveApplicationAction(_: ActionState, fd: FormData): Promi
       await db.update(applications).set({ answers, consent, updatedAt: new Date().toISOString() }).where(eq(applications.id, app.id));
     }
 
-    // Contact details and references are kept on the profile, so the next application starts filled in.
-    const errors = await saveContact(user.id, fd);
+    // Details and references are kept on the profile, so the next application starts filled in.
+    const profile = await getProfile(user.id);
+    const details = readDetails(fd, profile);
+    const errors = { ...details.errors, ...(await saveContact(user.id, fd)) };
     const typed = Array.from({ length: REFERENCES_NEEDED }, (_, i) => ({
       name: str(fd, `ref${i}_name`).slice(0, 120),
       email: str(fd, `ref${i}_email`).slice(0, 200),
@@ -209,7 +213,7 @@ export async function saveApplicationAction(_: ActionState, fd: FormData): Promi
       designation: "",
       phone: "",
     }));
-    const saved = (await getProfile(user.id)).references;
+    const saved = profile.references;
     const references = [
       ...typed.map((r, i) => {
         // The form shows position and organisation as one line; keep them apart if nobody changed it.
@@ -219,7 +223,7 @@ export async function saveApplicationAction(_: ActionState, fd: FormData): Promi
       }),
       ...saved.slice(REFERENCES_NEEDED),
     ].filter((r) => r.name || r.email || r.organisation);
-    await saveProfile(user.id, { references });
+    await saveProfile(user.id, { ...details.values, references });
 
     // Post-specific uploads go on the application itself.
     for (const u of advert.extraUploads) {

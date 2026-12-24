@@ -45,7 +45,10 @@ export function emptyProfile(userId: number): typeof candidateProfiles.$inferSel
   return {
     id: 0,
     userId,
+    fatherName: "",
     cnic: "",
+    passport: "",
+    field: "",
     dateOfBirth: "",
     gender: "",
     domicile: "",
@@ -56,6 +59,7 @@ export function emptyProfile(userId: number): typeof candidateProfiles.$inferSel
     timezone: "Asia/Karachi",
     education: [],
     experience: [],
+    notWorking: false,
     publications: [],
     references: [],
     researchInterests: "",

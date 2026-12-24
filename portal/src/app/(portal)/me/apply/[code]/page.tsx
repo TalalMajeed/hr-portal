@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { applications, documents } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { advertIsOpen, currentCv, getProfile, postByCode } from "@/lib/candidate";
+import { detailsOf } from "@/lib/candidate-details";
 import { closingText } from "@/lib/closing";
 import { formatDateTime } from "@/lib/format";
 import { ACCEPT_ATTR, maxUploadBytes } from "@/lib/uploads";
@@ -54,7 +55,7 @@ export default async function ApplyPage({ params }: PageProps<"/me/apply/[code]"
         positionId={p.id}
         action={saveApplicationAction}
         upload={uploadProfileFileAction}
-        values={{ name: user.name, email: user.email, phone: user.phone, answers: app?.answers ?? {}, references: profile.references, consent: app?.consent ?? false }}
+        values={{ ...detailsOf(profile), name: user.name, email: user.email, phone: user.phone, answers: app?.answers ?? {}, references: profile.references, consent: app?.consent ?? false }}
         questions={a.questions}
         uploads={a.extraUploads.map((u) => ({ ...u, current: extraDocs.find((d) => d.label === u.label)?.filename ?? null }))}
         cv={cv}

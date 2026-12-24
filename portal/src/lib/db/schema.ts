@@ -70,7 +70,7 @@ export type RubricItem = { key: string; label: string; weight: number };
 export type RubricContent = Record<RoundKind, RubricItem[]>;
 
 /** docId: the degree certificate uploaded with this qualification. */
-export type Education = { institution: string; degree: string; level: string; field: string; year: string; grade: string; docId?: number };
+export type Education = { institution: string; degree: string; level: string; field: string; startYear?: string; year: string; grade: string; docId?: number };
 /** docId: the experience letter uploaded with this job. */
 export type Experience = { employer: string; designation: string; from: string; to: string; current?: boolean; duties: string; docId?: number };
 export type Publication = {
@@ -302,7 +302,12 @@ export const advertRuns = pgTable("advert_runs", {
 export const candidateProfiles = pgTable("candidate_profiles", {
   id: id(),
   userId: integer("user_id").notNull().unique().references(() => users.id),
+  fatherName: text("father_name").notNull().default(""),
   cnic: text("cnic").notNull().default(""),
+  /** For people without a CNIC. */
+  passport: text("passport").notNull().default(""),
+  /** Field or discipline, in the candidate's words. */
+  field: text("field").notNull().default(""),
   dateOfBirth: text("date_of_birth").notNull().default(""),
   gender: text("gender").notNull().default(""),
   domicile: text("domicile").notNull().default(""),
@@ -313,6 +318,8 @@ export const candidateProfiles = pgTable("candidate_profiles", {
   timezone: text("timezone").notNull().default("Asia/Karachi"),
   education: jsonb("education").$type<Education[]>().notNull().default([]),
   experience: jsonb("experience").$type<Experience[]>().notNull().default([]),
+  /** They said they have no job now, as opposed to not having answered. */
+  notWorking: boolean("not_working").notNull().default(false),
   publications: jsonb("publications").$type<Publication[]>().notNull().default([]),
   references: jsonb("references").$type<Reference[]>().notNull().default([]),
   researchInterests: text("research_interests").notNull().default(""),

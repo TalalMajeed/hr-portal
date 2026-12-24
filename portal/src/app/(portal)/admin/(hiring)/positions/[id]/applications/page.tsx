@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { ApplicationStatusBadge, EligibilityBadge, ListStatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SelectAll } from "@/components/shortlisting/select-all";
+import { currentJob } from "@/lib/candidate-details";
 import { approvalsRequired } from "@/lib/workflow";
 import { ShortlistConfirm } from "@/components/shortlisting/shortlist-confirm";
 import { ShortlistApproval } from "@/components/shortlisting/shortlist-approval";
@@ -100,6 +101,9 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
       candidate,
       level: highestLevel(edu),
       years: experienceYears(exp),
+      field: snap?.profile.field ?? "",
+      // The short form asks only for the current job, so its years don't add up to a career.
+      work: snap?.profile.field ? (snap.profile.notWorking ? "Not working" : [currentJob(exp)?.designation, currentJob(exp)?.employer].filter(Boolean).join(", ")) : "",
       cv: snap?.documents.find((d) => d.kind === "cv"),
       eligible: isEligible(app),
       assigned: mine.length,
@@ -112,8 +116,9 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
 
   const approvals = await approvalsRequired();
   const toTell = enriched.filter((r) => r.app.listStatus === "short" && ["applied", "under_review"].includes(r.app.status)).length;
-  // Only applications from before the short form, or from an agency, carry a full profile and a criteria check.
+  // Older and agency applications may lack a background or carry a criteria check: show only columns with something in them.
   const hasBackground = enriched.some((r) => r.level || r.years);
+  const hasYears = enriched.some((r) => r.years && !r.work);
   const hasCriteria = enriched.some((r) => r.app.eligibility?.items.length);
 
   // D8 summary sheet
@@ -239,9 +244,11 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                   ))}
                 </Select>
               </Field>
-              <Field label="Experience at least (years)" htmlFor="exp">
-                <Input placeholder="For example: 5" id="exp" name="exp" type="number" min={0} step={1} inputMode="numeric" defaultValue={f.exp} />
-              </Field>
+              {(hasYears || f.exp) && (
+                <Field label="Experience at least (years)" htmlFor="exp">
+                  <Input placeholder="For example: 5" id="exp" name="exp" type="number" min={0} step={1} inputMode="numeric" defaultValue={f.exp} />
+                </Field>
+              )}
               <Field label="Submitted from" htmlFor="from">
                 <Input id="from" name="from" type="date" defaultValue={f.from} />
               </Field>
@@ -316,7 +323,8 @@ export default async function ApplicationsPage({ params, searchParams }: PagePro
                     {hasBackground && (
                       <TD>
                         {r.level ? degreeLabel(String(r.level)) : <span className="text-muted">No degree entered</span>}
-                        <p className="whitespace-nowrap text-sm text-muted tabular-nums">{r.years.toFixed(1)} years of experience</p>
+                        {r.field && <p className="text-sm text-muted">{r.field}</p>}
+                        {r.work ? <p className="text-sm text-muted">{r.work}</p> : <p className="whitespace-nowrap text-sm text-muted tabular-nums">{r.years.toFixed(1)} years of experience</p>}
                       </TD>
                     )}
                     {hasCriteria && (

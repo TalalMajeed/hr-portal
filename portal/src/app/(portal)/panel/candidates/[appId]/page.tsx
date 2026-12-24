@@ -37,7 +37,7 @@ export default async function PanelCandidatePage({ params }: PageProps<"/panel/c
             </CardBody>
           </Card>
         )}
-        <ProfileView snapshot={app.snapshot} answers={app.answers} questions={advert?.questions ?? []} />
+        <ProfileView showIdNumber={false} snapshot={app.snapshot} answers={app.answers} questions={advert?.questions ?? []} />
       </div>
     </>
   );

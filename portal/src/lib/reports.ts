@@ -1,4 +1,5 @@
 import "server-only";
+import { currentJob } from "@/lib/candidate-details";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -268,18 +269,20 @@ export async function applicationsReport(positionId: number): Promise<ReportTabl
     key: "applications",
     title: `Applications: ${p?.title ?? ""}`,
     description: `${p?.code ?? ""}. Every application with its status.`,
-    columns: ["Application no.", "Name", "Email", "Mobile", "Gender", "City", "Country", "Highest degree", "Source", "Submitted", "Eligibility", "List", "Status"],
+    columns: ["Application no.", "Name", "Email", "Phone", "Father's name", "CNIC or passport", "Field", "Highest degree", "Current job", "Source", "Submitted", "Eligibility", "List", "Status"],
     rows: rows.map(({ a, u, prof }) => {
       const top = prof ? [...prof.education].sort((x, y) => Number(y.level) - Number(x.level))[0] : undefined;
+      const job = prof ? currentJob(prof.experience) : undefined;
       return [
         a.appNo ?? "",
         u.name,
         u.email.endsWith("@placeholder.local") ? "" : u.email,
         u.phone,
-        prof?.gender ?? "",
-        prof?.city ?? "",
-        prof?.country ?? "",
+        prof?.fatherName ?? "",
+        prof?.cnic || prof?.passport || "",
+        prof?.field ?? "",
         top ? `${top.degree} (${top.institution})` : "",
+        job ? [job.designation, job.employer].filter(Boolean).join(", ") : prof?.notWorking ? "Not working" : "",
         a.source,
         formatShortDate(a.submittedAt),
         isEligible(a) ? "Meets criteria" : "Does not meet",

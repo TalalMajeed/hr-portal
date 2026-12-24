@@ -36,6 +36,7 @@ export default async function PostPage({ params }: PageProps<"/careers/[code]">)
       : undefined;
   const written = a.questions.filter((q) => q.required).length;
   const needs = [
+    "Your CNIC number, education and current job",
     "Your CV",
     ...(written ? [`${written} short written ${written === 1 ? "answer" : "answers"}, typed into the form`] : []),
     ...a.extraUploads.filter((u) => u.required).map((u) => u.label),

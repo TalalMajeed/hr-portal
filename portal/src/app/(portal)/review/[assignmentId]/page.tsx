@@ -45,7 +45,7 @@ export default async function ReviewPage({ params }: PageProps<"/review/[assignm
         meta={<EligibilityBadge passed={isEligible(app)} />}
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <div className="order-2 min-w-0 lg:order-1">{app.snapshot && <ProfileView snapshot={app.snapshot} answers={app.answers} questions={advert?.questions ?? []} />}</div>
+        <div className="order-2 min-w-0 lg:order-1">{app.snapshot && <ProfileView showIdNumber={false} snapshot={app.snapshot} answers={app.answers} questions={advert?.questions ?? []} />}</div>
         <div className="order-1 grid min-w-0 content-start gap-6 lg:order-2 lg:sticky lg:top-6">
           {criteria.length > 0 && (
             <Card>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FileText, UserRound, UsersRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { currentCv, getProfile } from "@/lib/candidate";
+import { detailsOf } from "@/lib/candidate-details";
 import { TIMEZONES } from "@/lib/constants";
 import { maxUploadBytes } from "@/lib/uploads";
 import { savePersonalAction, saveReferencesAction, uploadProfileFileAction } from "@/actions/candidate";
@@ -22,9 +23,9 @@ export default async function ProfilePage() {
       <PageHeader title="My profile" description="Saved from your applications and filled in for you next time. Everything saves as you type." />
       <div className="grid max-w-3xl gap-6">
         <Card>
-          <CardHeader icon={<UserRound />} title="Contact details" />
+          <CardHeader icon={<UserRound />} title="Personal information" />
           <CardBody>
-            <PersonalForm action={savePersonalAction} timezones={TIMEZONES} values={{ name: user.name, email: user.email, phone: user.phone, timezone: p.timezone }} />
+            <PersonalForm action={savePersonalAction} timezones={TIMEZONES} values={{ ...detailsOf(p), name: user.name, email: user.email, phone: user.phone, timezone: p.timezone }} />
           </CardBody>
         </Card>
         <Card>

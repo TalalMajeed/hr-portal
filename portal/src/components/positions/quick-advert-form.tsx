@@ -35,7 +35,7 @@ export function QuickAdvertForm({ action, areas }: { action: (prev: ActionState,
         <Field label="Advertisement" htmlFor="qa-body" hint="Leave a blank line between sections. A first line ending in a colon becomes a heading, and lines starting with • or - become a list." required>
           <Textarea id="qa-body" name="body" rows={12} minLength={50} placeholder={"Paste the ad here. For example:\n\nThe role:\nYou will teach mathematics in the common core.\n\nQualifications:\n• A PhD in mathematics"} required />
         </Field>
-        <Field label="Written questions" htmlFor="qa-questions" hint="The form always asks for contact details, a CV and two references.">
+        <Field label="Written questions" htmlFor="qa-questions" hint="The form always asks for personal details, education, current job, a CV and two references.">
           <ListInput id="qa-questions" name="questions" itemLabel="question" items={DEFAULT_QUESTIONS} placeholder="For example: A one-page response: how would you teach it?" withRequired />
         </Field>
         <Field label="Closing date and time (PKT)" htmlFor="qa-closing" hint="Leave empty to take applications on a rolling basis">

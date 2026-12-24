@@ -31,19 +31,25 @@ export function ProfileView({
   answers,
   questions = [],
   showPersonal = true,
+  showIdNumber = true,
 }: {
   snapshot: ProfileSnapshot;
   answers?: Record<string, string>;
   questions?: AdvertQuestion[];
   showPersonal?: boolean;
+  /** Off for reviewers and panel members, who don't need a CNIC or passport number. */
+  showIdNumber?: boolean;
 }) {
   const p = snapshot.profile;
   // Older applications carry a full profile; new ones only what DU asks for. Show what is there.
   const details = [
     ["Name", snapshot.name],
+    ["Father's name", p.fatherName],
     ["Email", snapshot.email.endsWith("@placeholder.local") ? "" : snapshot.email],
     ["Mobile", snapshot.phone],
-    ["CNIC", p.cnic],
+    ["CNIC", showIdNumber ? p.cnic : ""],
+    ["Passport number", showIdNumber ? p.passport : ""],
+    ["Field or discipline", p.field],
     ["Date of birth", p.dateOfBirth ? formatShortDate(p.dateOfBirth) : ""],
     ["Gender", p.gender],
     ["Domicile", p.domicile],
@@ -56,7 +62,7 @@ export function ProfileView({
     <div className="grid gap-6">
       {showPersonal && (
         <Card>
-          <CardHeader title="Contact details" />
+          <CardHeader title="Personal information" />
           <CardBody>
             <DetailGrid>
               {details.map(([label, value]) => (
@@ -78,14 +84,14 @@ export function ProfileView({
 
       {p.education.length > 0 && (
         <Card>
-          <CardHeader title="Qualifications" />
+          <CardHeader title="Education" description={!showPersonal && p.field ? `Field or discipline: ${p.field}` : undefined} />
           <CardBody className="p-0 sm:p-0">
             <ul className="divide-y divide-line">
               {p.education.map((e, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
                   <p className="font-semibold">{e.degree}</p>
                   <p className="text-base text-muted">
-                    {e.institution} · {e.year} · {degreeLabel(e.level)}
+                    {e.startYear ? `${e.institution} · ${e.startYear} to ${e.year}` : [e.institution, e.year, degreeLabel(e.level)].filter(Boolean).join(" · ")}
                     {e.grade ? ` · Grade ${e.grade}` : ""}
                   </p>
                 </li>
@@ -95,15 +101,22 @@ export function ProfileView({
         </Card>
       )}
 
+      {p.notWorking && !p.experience.length && (
+        <Card>
+          <CardHeader title="Current job" />
+          <CardBody>Not working at the moment.</CardBody>
+        </Card>
+      )}
+
       {p.experience.length > 0 && (
         <Card>
-          <CardHeader title="Experience" />
+          <CardHeader title={p.experience.length === 1 && p.experience[0].current ? "Current job" : "Experience"} />
           <CardBody className="p-0 sm:p-0">
             <ul className="divide-y divide-line">
               {p.experience.map((e, i) => (
                 <li key={i} className="px-5 py-4 sm:px-6">
                   <p className="font-semibold">
-                    {e.designation}, {e.employer}
+                    {[e.designation, e.employer].filter(Boolean).join(", ")}
                   </p>
                   <p className="text-base text-muted">
                     {formatShortDate(e.from)} to {e.current || !e.to ? "present" : formatShortDate(e.to)}

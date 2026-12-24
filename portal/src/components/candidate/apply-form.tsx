@@ -1,23 +1,24 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { FileText, FileUp, PenLine, UserRound, UsersRound } from "lucide-react";
+import { BriefcaseBusiness, FileText, FileUp, GraduationCap, PenLine, UserRound, UsersRound } from "lucide-react";
 import type { ActionState } from "@/lib/action-state";
 import type { AdvertQuestion, Reference } from "@/lib/db/schema";
+import type { CandidateDetails } from "@/lib/candidate-details";
 import type { ProfileUploadResult } from "@/actions/candidate";
 import { ANSWER_MAX, REFERENCES_NEEDED } from "@/lib/apply";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Checkbox, Field, FormGrid, Input, Textarea } from "@/components/ui/field";
-import { PhoneInput } from "@/components/ui/formatted-input";
 import { SaveStatus, useAutosave } from "@/components/ui/autosave";
 import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
+import { EducationFields, JobFields, PersonalFields } from "./detail-fields";
 import { FileSlot } from "./file-slot";
 
 type Doc = { id: number; filename: string };
 
 /**
- * The whole application on one page: contact details, CV, the ad's questions, two references.
+ * The whole application on one page: personal, education and job details, CV, the ad's questions, two references.
  * It saves as people type, so they can leave and come back. The action is called directly
  * rather than as the form's action, so a rejected submission never clears what they wrote.
  */
@@ -35,7 +36,7 @@ export function ApplyForm({
   positionId: number;
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   upload: (fd: FormData) => Promise<ProfileUploadResult>;
-  values: { name: string; email: string; phone: string; answers: Record<string, string>; references: Reference[]; consent: boolean };
+  values: CandidateDetails & { name: string; email: string; phone: string; answers: Record<string, string>; references: Reference[]; consent: boolean };
   questions: AdvertQuestion[];
   uploads: { key: string; label: string; required: boolean; current: string | null }[];
   cv: Doc | null;
@@ -90,19 +91,23 @@ export function ApplyForm({
       </div>
 
       <Card>
-        <CardHeader icon={<UserRound />} title="Your details" />
+        <CardHeader icon={<UserRound />} title="Personal information" />
         <CardBody>
-          <FormGrid>
-            <Field label="Full name" htmlFor="name" error={err.name} required>
-              <Input id="name" name="name" autoComplete="name" placeholder="For example: Ayesha Khan" defaultValue={values.name} required minLength={2} maxLength={120} aria-invalid={!!err.name} />
-            </Field>
-            <Field label="Mobile number" htmlFor="phone" hint="With country code" error={err.phone} required>
-              <PhoneInput id="phone" name="phone" placeholder="+92 300 1234567" defaultValue={values.phone} required aria-invalid={!!err.phone} />
-            </Field>
-            <Field label="Email" htmlFor="email" className="sm:col-span-2">
-              <Input id="email" value={values.email} placeholder="name@example.com" disabled readOnly />
-            </Field>
-          </FormGrid>
+          <PersonalFields values={values} err={err} />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader icon={<GraduationCap />} title="Education" />
+        <CardBody>
+          <EducationFields values={values} err={err} />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader icon={<BriefcaseBusiness />} title="Current job" />
+        <CardBody>
+          <JobFields values={values} err={err} />
         </CardBody>
       </Card>
 

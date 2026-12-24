@@ -6,6 +6,7 @@
  *
  * A post with the same title keeps its code and gets the new text, questions and rolling
  * closing date, unless someone has already applied to it: then it is left alone.
+ * A withdrawn post stays withdrawn: that ad gets a new post with its own code.
  * Safe to run again. Works on any database, so check DATABASE_URL first.
  */
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -30,7 +31,7 @@ async function main() {
       const now = new Date().toISOString();
       const content = { body: ad.body, questions: ad.questions, closingAt: ROLLING_CLOSING, updatedAt: now };
       const live = { status: "published" as const, publishedAt: now };
-      let p = (await tx.select().from(positions).where(eq(positions.title, ad.title)))[0];
+      let p = (await tx.select().from(positions).where(and(eq(positions.title, ad.title), ne(positions.status, "withdrawn"))))[0];
       const old = p && (await tx.select().from(adverts).where(eq(adverts.positionId, p.id)))[0];
       if (p) {
         const sent = await tx.select({ id: applications.id }).from(applications).where(and(eq(applications.positionId, p.id), ne(applications.status, "draft")));

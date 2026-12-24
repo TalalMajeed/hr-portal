@@ -201,7 +201,7 @@ export default async function CandidateDashboard() {
           {apps.length === 0 ? (
             <div className="p-5">
               <EmptyState title="You haven't applied yet" action={<ButtonLink href="/#positions">See open positions</ButtonLink>}>
-                Applying is one page: your contact details, CV, written answers and two references.
+                Applying is one page: your details, education, current job, CV, written answers and two references.
               </EmptyState>
             </div>
           ) : (
