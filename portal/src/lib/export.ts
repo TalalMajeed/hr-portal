@@ -1,9 +1,15 @@
 import "server-only";
 import ExcelJS from "exceljs";
-import type { ReportTable } from "@/lib/reports";
+import type { Cell, ReportTable } from "@/lib/reports";
+
+/** What a sheet needs. A Date is written as a real Excel date and time in PKT, so it sorts and filters. */
+export type SheetTable = { title: string; description: string; columns: string[]; rows: (Cell | Date)[][]; autoFilter?: boolean };
+
+const DATE_FORMAT = "d mmm yyyy hh:mm";
+const PKT_OFFSET = 5 * 3_600_000;
 
 /** One sheet per table, DU teal header row, frozen header, sensible column widths. */
-export async function toXlsx(tables: ReportTable[]) {
+export async function toXlsx(tables: SheetTable[]) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "DU Job Portal";
   wb.created = new Date();
@@ -17,10 +23,17 @@ export async function toXlsx(tables: ReportTable[]) {
     header.eachCell((c) => {
       c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF008080" } };
     });
-    for (const r of t.rows) ws.addRow(r);
+    for (const r of t.rows) {
+      // Excel dates carry no time zone, so the PKT clock time is what gets written.
+      const row = ws.addRow(r.map((v) => (v instanceof Date ? new Date(v.getTime() + PKT_OFFSET) : v)));
+      r.forEach((v, i) => {
+        if (v instanceof Date) row.getCell(i + 1).numFmt = DATE_FORMAT;
+      });
+    }
+    if (t.autoFilter && t.rows.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + t.rows.length, column: t.columns.length } };
     ws.views = [{ state: "frozen", ySplit: 4 }];
     t.columns.forEach((col, i) => {
-      const longest = Math.max(col.length, ...t.rows.map((r) => String(r[i] ?? "").length));
+      const longest = Math.max(col.length, ...t.rows.map((r) => (r[i] instanceof Date ? DATE_FORMAT.length : String(r[i] ?? "").length)));
       ws.getColumn(i + 1).width = Math.min(60, Math.max(10, longest + 2));
     });
   }

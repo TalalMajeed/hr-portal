@@ -3,7 +3,8 @@ import { db, pool } from "@/lib/db";
 import { positions } from "@/lib/db/schema";
 import { getUser } from "@/lib/auth";
 import { canManagePosition, visiblePositionIds } from "@/lib/access";
-import { REPORTS, applicationsReport, type ReportTable } from "@/lib/reports";
+import { REPORTS, type ReportTable } from "@/lib/reports";
+import { applicantDataSheet, readApplicationFilters } from "@/lib/applicant-data";
 import { getBoardPack } from "@/lib/board";
 import { fileResponse, toCsv, toXlsx } from "@/lib/export";
 import { audit } from "@/lib/audit";
@@ -13,7 +14,7 @@ import type { PanelRound } from "@/lib/db/schema";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** I9: every report, the applications of any post, and the board pack, as Excel or CSV. `all` exports every table (data ownership). */
+/** I9: every report and the board pack as Excel or CSV, and the applicant data as Excel. `all` exports every table (data ownership). */
 export async function GET(request: Request, ctx: RouteContext<"/api/export/[report]">) {
   const user = await getUser();
   if (!user || !STAFF_ROLES.includes(user.role)) return new Response("Not allowed", { status: 403 });
@@ -24,35 +25,41 @@ export async function GET(request: Request, ctx: RouteContext<"/api/export/[repo
   let tables: ReportTable[];
   let name = report;
 
-  if (report === "applications" || report === "board") {
+  if (report === "applicant-data") {
+    if (format === "csv") return new Response("Applicant Data downloads as Excel only.", { status: 400 });
+    // Ticked rows, if any; otherwise everything the filters match.
+    const ids = url.searchParams.getAll("ids");
+    const picked = ids.length ? ids.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 2 ** 31) : null;
+    const sheet = await applicantDataSheet(await visiblePositionIds(user), readApplicationFilters(Object.fromEntries(url.searchParams)), picked);
+    await audit(user.id, "exported", "report", null, `${report}.xlsx: ${sheet.description}`);
+    return fileResponse(await toXlsx([sheet]), `du-applicant-data-${stamp}.xlsx`, XLSX);
+  }
+
+  if (report === "board") {
     const p = (await db.select().from(positions).where(eq(positions.id, Number(url.searchParams.get("position")))))[0];
     if (!p || !canManagePosition(user, p)) return new Response("Not found", { status: 404 });
     name = `${p.code}-${report}`;
-    if (report === "applications") {
-      tables = [await applicationsReport(p.id)];
-    } else {
-      const pack = (await getBoardPack(p.id))!;
-      const rounds = (["interview", "talk", "second_round"] as PanelRound[]).filter((r) => pack.candidates.some((c) => c.rounds[r]));
-      tables = [
-        {
-          key: "board",
-          title: `Selection Board: ${p.title}`,
-          description: `${p.code}. Weighted scores out of 100 from the position's rubric.`,
-          columns: ["Panel rank", "Application no.", "Candidate", "Shortlisting", ...rounds.map((r) => ROUND_LABELS[r]), "Overall", "Board decision", "Board rank", "Offer"],
-          rows: pack.candidates.map((c) => [
-            c.consensusRank ?? "",
-            c.appNo,
-            c.name,
-            round1(c.shortlistScore),
-            ...rounds.map((r) => round1(c.rounds[r]?.avg)),
-            round1(c.overall),
-            c.decision?.decision.replace("_", " ") ?? "",
-            c.decision?.rank ?? "",
-            c.offer?.status ?? "",
-          ]),
-        },
-      ];
-    }
+    const pack = (await getBoardPack(p.id))!;
+    const rounds = (["interview", "talk", "second_round"] as PanelRound[]).filter((r) => pack.candidates.some((c) => c.rounds[r]));
+    tables = [
+      {
+        key: "board",
+        title: `Selection Board: ${p.title}`,
+        description: `${p.code}. Weighted scores out of 100 from the position's rubric.`,
+        columns: ["Panel rank", "Application no.", "Candidate", "Shortlisting", ...rounds.map((r) => ROUND_LABELS[r]), "Overall", "Board decision", "Board rank", "Offer"],
+        rows: pack.candidates.map((c) => [
+          c.consensusRank ?? "",
+          c.appNo,
+          c.name,
+          round1(c.shortlistScore),
+          ...rounds.map((r) => round1(c.rounds[r]?.avg)),
+          round1(c.overall),
+          c.decision?.decision.replace("_", " ") ?? "",
+          c.decision?.rank ?? "",
+          c.offer?.status ?? "",
+        ]),
+      },
+    ];
   } else if (report === "all") {
     if (!["super_admin", "ed"].includes(user.role)) return new Response("Only the super admin or ED can export all data.", { status: 403 });
     const SKIP = new Set(["auth_sessions", "document_files", "__drizzle_migrations"]);

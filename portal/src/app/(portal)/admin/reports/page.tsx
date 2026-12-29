@@ -1,26 +1,23 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { asc, inArray } from "drizzle-orm";
-import { BarChart3, Building2, FileDown, FileSpreadsheet, Filter, PieChart, Printer, Send, Timer, UserRound, Users } from "lucide-react";
-import { db } from "@/lib/db";
-import { positions } from "@/lib/db/schema";
+import { BarChart3, FileDown, FileSpreadsheet, Filter, Inbox, PieChart, Printer, Send, Timer, UserRound, Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { visiblePositionIds } from "@/lib/access";
 import { REPORTS } from "@/lib/reports";
 import { STAFF_ROLES } from "@/lib/constants";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { ButtonAnchor, Button } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/field";
+import { Button, ButtonAnchor } from "@/components/ui/button";
+import { ApplicationsList, EXPORT_FORM } from "@/components/reports/applications-list";
 import { ReportCharts } from "@/components/reports/report-charts";
 import { ReportFigures } from "@/components/reports/report-figures";
 import { cn } from "@/components/ui/cn";
 
 export const metadata: Metadata = { title: "Reports" };
 
-const ORDER = ["summary", "pipeline", "hr", "time", "source", "panel", "applicants"];
+const ORDER = ["applications", "summary", "pipeline", "hr", "time", "source", "panel", "applicants"];
 const SHORT: Record<string, { label: string; icon: ReactNode }> = {
+  applications: { label: "Applications", icon: <Inbox aria-hidden /> },
   summary: { label: "Summary per post", icon: <BarChart3 aria-hidden /> },
   pipeline: { label: "Pipeline", icon: <Filter aria-hidden /> },
   hr: { label: "HR summary", icon: <PieChart aria-hidden /> },
@@ -33,25 +30,24 @@ const SHORT: Record<string, { label: string; icon: ReactNode }> = {
 export default async function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   const user = await requireUser(STAFF_ROLES);
   const sp = await searchParams;
-  const key = typeof sp.r === "string" && REPORTS[sp.r] ? sp.r : "summary";
+  const key = typeof sp.r === "string" && Object.hasOwn(REPORTS, sp.r) ? sp.r : "applications";
   const scope = await visiblePositionIds(user);
-  const table = await REPORTS[key](scope);
-  const posList = await db
-    .select({ id: positions.id, code: positions.code, title: positions.title })
-    .from(positions)
-    .where(scope ? inArray(positions.id, scope.length ? scope : [-1]) : undefined)
-    .orderBy(asc(positions.code));
+  const table = key === "applications" ? null : await REPORTS[key](scope);
 
   return (
     <>
       <PageHeader
         title="Reports"
-        description="Charts first, full figures underneath. Every report exports to Excel, CSV and a print-ready PDF in DU format."
+        description={
+          key === "applications"
+            ? "Every application and where it stands. Tick the ones you want, then export them to Excel. With none ticked, the whole filtered list is exported."
+            : "Charts first, full figures underneath. Every report exports to Excel, CSV and a print-ready PDF in DU format."
+        }
         actions={
-          ["super_admin", "ed"].includes(user.role) && (
-            <ButtonAnchor href="/api/export/all" variant="secondary">
-              <FileDown aria-hidden /> Export all data
-            </ButtonAnchor>
+          key === "applications" && (
+            <Button type="submit" form={EXPORT_FORM}>
+              <FileSpreadsheet aria-hidden /> Export Selected
+            </Button>
           )
         }
       />
@@ -75,55 +71,30 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         </ul>
       </nav>
 
-      <div className="grid gap-4">
-        <ReportCharts table={table} />
+      {table ? (
+        <div className="grid gap-4">
+          <ReportCharts table={table} />
 
-        <ReportFigures
-          table={table}
-          actions={
-            <>
-              <ButtonAnchor href={`/api/export/${key}`} size="sm" variant="secondary">
-                <FileSpreadsheet aria-hidden /> Excel
-              </ButtonAnchor>
-              <ButtonAnchor href={`/api/export/${key}?format=csv`} size="sm" variant="secondary">
-                <FileDown aria-hidden /> CSV
-              </ButtonAnchor>
-              <ButtonAnchor href={`/print/reports/${key}`} target="_blank" size="sm" variant="secondary">
-                <Printer aria-hidden /> PDF
-              </ButtonAnchor>
-            </>
-          }
-        />
-
-        <Card>
-          <CardHeader title="Applications of a post" description="Download every application of one position with its status." icon={<Building2 />} />
-          <CardBody>
-            <form action="/api/export/applications" method="get" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
-              <Field label="Position" htmlFor="position">
-                <Select id="position" name="position" required defaultValue="">
-                  <option value="" disabled>
-                    Choose a position
-                  </option>
-                  {posList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} {p.title}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Format" htmlFor="format">
-                <Select id="format" name="format" defaultValue="xlsx">
-                  <option value="xlsx">Excel</option>
-                  <option value="csv">CSV</option>
-                </Select>
-              </Field>
-              <Button type="submit" variant="secondary">
-                <FileDown aria-hidden /> Download
-              </Button>
-            </form>
-          </CardBody>
-        </Card>
-      </div>
+          <ReportFigures
+            table={table}
+            actions={
+              <>
+                <ButtonAnchor href={`/api/export/${key}`} size="sm" variant="secondary">
+                  <FileSpreadsheet aria-hidden /> Excel
+                </ButtonAnchor>
+                <ButtonAnchor href={`/api/export/${key}?format=csv`} size="sm" variant="secondary">
+                  <FileDown aria-hidden /> CSV
+                </ButtonAnchor>
+                <ButtonAnchor href={`/print/reports/${key}`} target="_blank" size="sm" variant="secondary">
+                  <Printer aria-hidden /> PDF
+                </ButtonAnchor>
+              </>
+            }
+          />
+        </div>
+      ) : (
+        <ApplicationsList scope={scope} searchParams={sp} />
+      )}
     </>
   );
 }

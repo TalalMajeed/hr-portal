@@ -1,5 +1,4 @@
 import "server-only";
-import { currentJob } from "@/lib/candidate-details";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -15,7 +14,7 @@ import {
   positions,
   users,
 } from "@/lib/db/schema";
-import { APPLICATION_STATUS, LIST_STATUS, STAGES, degreeLabel } from "@/lib/constants";
+import { STAGES, degreeLabel } from "@/lib/constants";
 import { daysBetween, formatShortDate } from "@/lib/format";
 import { isEligible } from "@/lib/eligibility";
 
@@ -251,45 +250,6 @@ export async function applicantProfileReport(scope: Scope): Promise<ReportTable>
       ...tally("Highest degree", profiles.map(highest)),
       ...tally("Country of residence", profiles.map((p) => p.country)),
     ],
-  };
-}
-
-/** I9: every application of a post with its status. */
-export async function applicationsReport(positionId: number): Promise<ReportTable> {
-  const p = (await db.select().from(positions).where(eq(positions.id, positionId)))[0];
-  const rows = (await db
-    .select({ a: applications, u: users, prof: candidateProfiles })
-    .from(applications)
-    .innerJoin(users, eq(users.id, applications.candidateId))
-    .leftJoin(candidateProfiles, eq(candidateProfiles.userId, users.id))
-    .where(eq(applications.positionId, positionId))
-    )
-    .filter((r) => r.a.status !== "draft");
-  return {
-    key: "applications",
-    title: `Applications: ${p?.title ?? ""}`,
-    description: `${p?.code ?? ""}. Every application with its status.`,
-    columns: ["Application no.", "Name", "Email", "Phone", "Father's name", "CNIC or passport", "Field", "Highest degree", "Current job", "Source", "Submitted", "Eligibility", "List", "Status"],
-    rows: rows.map(({ a, u, prof }) => {
-      const top = prof ? [...prof.education].sort((x, y) => Number(y.level) - Number(x.level))[0] : undefined;
-      const job = prof ? currentJob(prof.experience) : undefined;
-      return [
-        a.appNo ?? "",
-        u.name,
-        u.email.endsWith("@placeholder.local") ? "" : u.email,
-        u.phone,
-        prof?.fatherName ?? "",
-        prof?.cnic || prof?.passport || "",
-        prof?.field ?? "",
-        top ? `${top.degree} (${top.institution})` : "",
-        job ? [job.designation, job.employer].filter(Boolean).join(", ") : prof?.notWorking ? "Not working" : "",
-        a.source,
-        formatShortDate(a.submittedAt),
-        isEligible(a) ? "Meets criteria" : "Does not meet",
-        LIST_STATUS[a.listStatus].label,
-        APPLICATION_STATUS[a.status].label,
-      ];
-    }),
   };
 }
 

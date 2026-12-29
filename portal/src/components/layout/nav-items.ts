@@ -49,7 +49,7 @@ const SECTIONS: Section[] = [
     label: "Reports",
     icon: "chart",
     roles: ["super_admin", "ed", "hr"],
-    pages: [{ href: "/admin/reports", label: "Reports", icon: "chart", description: "Pipeline, time to hire, sources and exports" }],
+    pages: [{ href: "/admin/reports", label: "Reports", icon: "chart", description: "Applications, pipeline, time to hire, sources and exports" }],
   },
   {
     key: "comms",
