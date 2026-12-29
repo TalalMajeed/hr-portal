@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { adverts, applications, boardDecisions, candidateProfiles, events, offers, positions, users, type ApplicationStatus, type Education, type ListStatus } from "@/lib/db/schema";
+import { adverts, applications, boardDecisions, candidateProfiles, events, offers, positions, users, type ApplicationStatus, type Education, type Experience, type ListStatus } from "@/lib/db/schema";
 import { APPLICATION_STATUS, LIST_STATUS } from "@/lib/constants";
 import { DEGREES, currentJob } from "@/lib/candidate-details";
 import { isEligible } from "@/lib/eligibility";
@@ -156,6 +156,12 @@ function degreeText(e: Education | undefined) {
   return [named, e.institution, [e.startYear, e.year].filter(Boolean).join(" to ")].filter(Boolean).join(", ");
 }
 
+/** "Lecturer, Punjab University (2015 to 2018)" */
+function jobText(e: Experience) {
+  const years = [e.from, e.to].map((d) => d?.slice(0, 4)).filter(Boolean).join(" to ");
+  return [e.designation, e.employer].filter(Boolean).join(", ") + (years && ` (${years})`);
+}
+
 /** The Applicant Data workbook: one row per application, in plain columns, with the stage each applicant is at and their written answers. */
 export async function applicantDataSheet(scope: number[] | null, f: ApplicationFilters, picked: number[] | null = null): Promise<SheetTable> {
   const rows = await findApplications(scope, f, picked);
@@ -182,64 +188,71 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
   const asked = new Map(ads.map((ad) => [ad.positionId, ad.questions]));
   const questions = Array.from({ length: Math.max(0, ...ads.map((ad) => ad.questions.length)) }, (_, i) => `Question ${String(i + 1).padStart(2, "0")}`);
 
-  const lead = ["Application no.", "Name", "Current stage"];
+  // C8: the details as they were when the application was sent in.
+  const profileOf = (app: (typeof rows)[number]["app"]) => app.snapshot?.profile ?? profiles.get(app.candidateId);
+  // Only older and agency applications list earlier jobs; the short form asks for the current one.
+  const hasHistory = rows.some((r) => profileOf(r.app)?.experience?.some((e) => !e.current));
+
+  // The post, the person, their work and education come first, so the answers are read with that background.
+  const background = [
+    "Application no.",
+    "Name",
+    "Current stage",
+    "Status shown to applicant",
+    "List",
+    "Post code",
+    "Job post",
+    "Department",
+    "Submitted (PKT)",
+    "Source",
+    "Eligibility",
+    "Email",
+    "Phone",
+    "Father's name",
+    "CNIC or passport",
+    "Field",
+    "Current position",
+    "Current employer",
+    ...(hasHistory ? ["Previous jobs"] : []),
+    ...DEGREES.map((d) => d.label),
+  ];
 
   return {
     title: "Applicant Data",
     description: `${rows.length} ${rows.length === 1 ? "application" : "applications"}. ${filters.length ? filters.join("; ") : scope ? "Every post you lead" : "Every post"}. Downloaded ${formatDateTime(new Date())} PKT.`,
-    // The answers come right after the name and stage, so they can be read without scrolling across.
-    columns: [
-      ...lead,
-      ...questions,
-      "Status shown to applicant",
-      "List",
-      "Post code",
-      "Job post",
-      "Department",
-      "Submitted (PKT)",
-      "Email",
-      "Phone",
-      "Father's name",
-      "CNIC or passport",
-      "Field",
-      ...DEGREES.map((d) => d.label),
-      "Current position",
-      "Current employer",
-      "Source",
-      "Eligibility",
-    ],
-    longText: questions.map((_, i) => lead.length + i),
+    columns: [...background, ...questions],
+    longText: questions.map((_, i) => background.length + i),
     autoFilter: true,
     // The application number and name stay in view while reading the answers.
     freezeColumns: 2,
     rows: rows.map(({ app, position, candidate, stage }) => {
-      // C8: the details as they were when the application was sent in.
-      const p = app.snapshot?.profile ?? profiles.get(app.candidateId);
+      const p = profileOf(app);
       const job = currentJob(p?.experience ?? []);
       return [
         app.appNo ?? "",
         candidate.name,
         stage.label,
-        ...questions.map((_, i) => {
-          const q = asked.get(position.id)?.[i];
-          return q ? { heading: q.label, text: (app.answers[q.key] ?? "").replace(/\r\n?/g, "\n").trim() || "Not answered" } : "";
-        }),
         APPLICATION_STATUS[app.status].label,
         LIST_STATUS[app.listStatus].label,
         position.code,
         position.title,
         position.department,
         app.submittedAt ? new Date(app.submittedAt) : "",
+        app.source === "agency" ? `Agency: ${agencies.get(app.agencyId ?? 0) ?? "not recorded"}` : SOURCES[app.source],
+        isEligible(app) ? "Meets criteria" : "Does not meet",
         candidate.email.endsWith("@placeholder.local") ? "" : candidate.email,
         candidate.phone,
         p?.fatherName ?? "",
         p?.cnic || p?.passport || "",
         p?.field ?? "",
-        ...DEGREES.map((d) => degreeText(p?.education?.find((e) => e.level === d.level))),
         job?.designation ?? (p?.notWorking ? "Not working" : ""),
         job?.employer ?? "",
-        app.source === "agency" ? `Agency: ${agencies.get(app.agencyId ?? 0) ?? "not recorded"}` : SOURCES[app.source],
-        isEligible(app) ? "Meets criteria" : "Does not meet",
+        ...(hasHistory ? [(p?.experience ?? []).filter((e) => !e.current).map(jobText).join("; ")] : []),
+        ...DEGREES.map((d) => degreeText(p?.education?.find((e) => e.level === d.level))),
+        ...questions.map((_, i) => {
+          const q = asked.get(position.id)?.[i];
+          return q ? { heading: q.label, text: (app.answers[q.key] ?? "").replace(/\r\n?/g, "\n").trim() || "Not answered" } : "";
+        }),
       ];
     }),
   };
