@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, ilike, inArray, lt, ne, or } from "drizzle-orm";
+import { and, eq, gte, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { adverts, applications, boardDecisions, candidateProfiles, events, offers, positions, users, type ApplicationStatus, type Education, type ListStatus } from "@/lib/db/schema";
 import { APPLICATION_STATUS, LIST_STATUS } from "@/lib/constants";
@@ -176,41 +176,42 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
     f.q && `Search: ${f.q}`,
   ].filter(Boolean);
 
-  // Each ad has its own written questions, keyed q1, q2 and so on, so columns go by the question's text:
-  // posts that ask the same thing share a column, and a cell is empty where the post didn't ask it.
+  // Each ad has its own written questions, so the columns are numbered and each cell holds the question with its answer.
   const postIds = [...new Set(rows.map((r) => r.position.id))];
-  const ads = postIds.length ? await db.select({ positionId: adverts.positionId, questions: adverts.questions }).from(adverts).where(inArray(adverts.positionId, postIds)).orderBy(asc(adverts.positionId)) : [];
-  const asked = new Map(ads.map((ad) => [ad.positionId, new Map(ad.questions.map((q) => [q.label.trim(), q.key]))]));
-  const questions = [...new Set(ads.flatMap((ad) => ad.questions.map((q) => q.label.trim())))];
+  const ads = postIds.length ? await db.select({ positionId: adverts.positionId, questions: adverts.questions }).from(adverts).where(inArray(adverts.positionId, postIds)) : [];
+  const asked = new Map(ads.map((ad) => [ad.positionId, ad.questions]));
+  const questions = Array.from({ length: Math.max(0, ...ads.map((ad) => ad.questions.length)) }, (_, i) => `Question ${String(i + 1).padStart(2, "0")}`);
 
-  const columns = [
-    "Application no.",
-    "Name",
-    "Current stage",
-    "Status shown to applicant",
-    "List",
-    "Post code",
-    "Job post",
-    "Department",
-    "Submitted (PKT)",
-    "Email",
-    "Phone",
-    "Father's name",
-    "CNIC or passport",
-    "Field",
-    ...DEGREES.map((d) => d.label),
-    "Current position",
-    "Current employer",
-    "Source",
-    "Eligibility",
-  ];
+  const lead = ["Application no.", "Name", "Current stage"];
 
   return {
     title: "Applicant Data",
     description: `${rows.length} ${rows.length === 1 ? "application" : "applications"}. ${filters.length ? filters.join("; ") : scope ? "Every post you lead" : "Every post"}. Downloaded ${formatDateTime(new Date())} PKT.`,
-    columns: [...columns, ...questions],
-    longText: questions.map((_, i) => columns.length + i),
+    // The answers come right after the name and stage, so they can be read without scrolling across.
+    columns: [
+      ...lead,
+      ...questions,
+      "Status shown to applicant",
+      "List",
+      "Post code",
+      "Job post",
+      "Department",
+      "Submitted (PKT)",
+      "Email",
+      "Phone",
+      "Father's name",
+      "CNIC or passport",
+      "Field",
+      ...DEGREES.map((d) => d.label),
+      "Current position",
+      "Current employer",
+      "Source",
+      "Eligibility",
+    ],
+    longText: questions.map((_, i) => lead.length + i),
     autoFilter: true,
+    // The application number and name stay in view while reading the answers.
+    freezeColumns: 2,
     rows: rows.map(({ app, position, candidate, stage }) => {
       // C8: the details as they were when the application was sent in.
       const p = app.snapshot?.profile ?? profiles.get(app.candidateId);
@@ -219,6 +220,10 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
         app.appNo ?? "",
         candidate.name,
         stage.label,
+        ...questions.map((_, i) => {
+          const q = asked.get(position.id)?.[i];
+          return q ? { heading: q.label, text: (app.answers[q.key] ?? "").replace(/\r\n?/g, "\n").trim() || "Not answered" } : "";
+        }),
         APPLICATION_STATUS[app.status].label,
         LIST_STATUS[app.listStatus].label,
         position.code,
@@ -235,10 +240,6 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
         job?.employer ?? "",
         app.source === "agency" ? `Agency: ${agencies.get(app.agencyId ?? 0) ?? "not recorded"}` : SOURCES[app.source],
         isEligible(app) ? "Meets criteria" : "Does not meet",
-        ...questions.map((label) => {
-          const key = asked.get(position.id)?.get(label);
-          return key ? (app.answers[key] ?? "").replace(/\r\n?/g, "\n") : "";
-        }),
       ];
     }),
   };

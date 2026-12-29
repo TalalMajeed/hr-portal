@@ -2,8 +2,11 @@ import "server-only";
 import ExcelJS from "exceljs";
 import type { Cell, ReportTable } from "@/lib/reports";
 
-/** What a sheet needs. `longText` lists columns that hold paragraphs. A Date is written as a real Excel date and time in PKT, so it sorts and filters. */
-export type SheetTable = { title: string; description: string; columns: string[]; rows: (Cell | Date)[][]; autoFilter?: boolean; longText?: number[] };
+/** A cell with a bold heading over its text, such as a question and its answer. */
+type TitledText = { heading: string; text: string };
+
+/** What a sheet needs. `longText` lists columns that hold paragraphs; `freezeColumns` keeps that many in view when scrolling right. A Date is written as a real Excel date and time in PKT, so it sorts and filters. */
+export type SheetTable = { title: string; description: string; columns: string[]; rows: (Cell | Date | TitledText)[][]; autoFilter?: boolean; longText?: number[]; freezeColumns?: number };
 
 const DATE_FORMAT = "d mmm yyyy hh:mm";
 const PKT_OFFSET = 5 * 3_600_000;
@@ -25,7 +28,13 @@ export async function toXlsx(tables: SheetTable[]) {
     });
     for (const r of t.rows) {
       // Excel dates carry no time zone, so the PKT clock time is what gets written.
-      const row = ws.addRow(r.map((v) => (v instanceof Date ? new Date(v.getTime() + PKT_OFFSET) : v)));
+      const row = ws.addRow(
+        r.map((v) => {
+          if (v instanceof Date) return new Date(v.getTime() + PKT_OFFSET);
+          if (typeof v === "object") return { richText: [{ font: { bold: true }, text: v.heading }, { text: `\n\n${v.text}` }] };
+          return v;
+        }),
+      );
       r.forEach((v, i) => {
         if (v instanceof Date) row.getCell(i + 1).numFmt = DATE_FORMAT;
       });
@@ -33,16 +42,14 @@ export async function toXlsx(tables: SheetTable[]) {
     if (t.autoFilter && t.rows.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + t.rows.length, column: t.columns.length } };
     if (t.longText?.length) {
       // Paragraphs wrap inside a fixed row height, so one long answer doesn't push every other row off the screen.
-      header.height = 48;
-      header.alignment = { vertical: "middle", wrapText: true };
       for (let i = 0; i < t.rows.length; i++) {
         const row = ws.getRow(5 + i);
-        row.height = 90;
+        row.height = 150;
         row.alignment = { vertical: "top" };
         for (const c of t.longText) row.getCell(c + 1).alignment = { vertical: "top", wrapText: true };
       }
     }
-    ws.views = [{ state: "frozen", ySplit: 4 }];
+    ws.views = [{ state: "frozen", ySplit: 4, xSplit: t.freezeColumns ?? 0 }];
     t.columns.forEach((col, i) => {
       const longest = Math.max(col.length, ...t.rows.map((r) => (r[i] instanceof Date ? DATE_FORMAT.length : String(r[i] ?? "").length)));
       ws.getColumn(i + 1).width = t.longText?.includes(i) ? 60 : Math.min(60, Math.max(10, longest + 2));
