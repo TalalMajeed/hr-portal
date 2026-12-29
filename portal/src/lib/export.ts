@@ -2,8 +2,8 @@ import "server-only";
 import ExcelJS from "exceljs";
 import type { Cell, ReportTable } from "@/lib/reports";
 
-/** What a sheet needs. A Date is written as a real Excel date and time in PKT, so it sorts and filters. */
-export type SheetTable = { title: string; description: string; columns: string[]; rows: (Cell | Date)[][]; autoFilter?: boolean };
+/** What a sheet needs. `longText` lists columns that hold paragraphs. A Date is written as a real Excel date and time in PKT, so it sorts and filters. */
+export type SheetTable = { title: string; description: string; columns: string[]; rows: (Cell | Date)[][]; autoFilter?: boolean; longText?: number[] };
 
 const DATE_FORMAT = "d mmm yyyy hh:mm";
 const PKT_OFFSET = 5 * 3_600_000;
@@ -31,10 +31,21 @@ export async function toXlsx(tables: SheetTable[]) {
       });
     }
     if (t.autoFilter && t.rows.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + t.rows.length, column: t.columns.length } };
+    if (t.longText?.length) {
+      // Paragraphs wrap inside a fixed row height, so one long answer doesn't push every other row off the screen.
+      header.height = 48;
+      header.alignment = { vertical: "middle", wrapText: true };
+      for (let i = 0; i < t.rows.length; i++) {
+        const row = ws.getRow(5 + i);
+        row.height = 90;
+        row.alignment = { vertical: "top" };
+        for (const c of t.longText) row.getCell(c + 1).alignment = { vertical: "top", wrapText: true };
+      }
+    }
     ws.views = [{ state: "frozen", ySplit: 4 }];
     t.columns.forEach((col, i) => {
       const longest = Math.max(col.length, ...t.rows.map((r) => (r[i] instanceof Date ? DATE_FORMAT.length : String(r[i] ?? "").length)));
-      ws.getColumn(i + 1).width = Math.min(60, Math.max(10, longest + 2));
+      ws.getColumn(i + 1).width = t.longText?.includes(i) ? 60 : Math.min(60, Math.max(10, longest + 2));
     });
   }
   return Buffer.from(await wb.xlsx.writeBuffer());

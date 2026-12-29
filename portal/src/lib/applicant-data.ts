@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, gte, ilike, inArray, lt, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, ilike, inArray, lt, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { applications, boardDecisions, candidateProfiles, events, offers, positions, users, type ApplicationStatus, type Education, type ListStatus } from "@/lib/db/schema";
+import { adverts, applications, boardDecisions, candidateProfiles, events, offers, positions, users, type ApplicationStatus, type Education, type ListStatus } from "@/lib/db/schema";
 import { APPLICATION_STATUS, LIST_STATUS } from "@/lib/constants";
 import { DEGREES, currentJob } from "@/lib/candidate-details";
 import { isEligible } from "@/lib/eligibility";
@@ -156,7 +156,7 @@ function degreeText(e: Education | undefined) {
   return [named, e.institution, [e.startYear, e.year].filter(Boolean).join(" to ")].filter(Boolean).join(", ");
 }
 
-/** The Applicant Data workbook: one row per application, in plain columns, with the stage each applicant is at. */
+/** The Applicant Data workbook: one row per application, in plain columns, with the stage each applicant is at and their written answers. */
 export async function applicantDataSheet(scope: number[] | null, f: ApplicationFilters, picked: number[] | null = null): Promise<SheetTable> {
   const rows = await findApplications(scope, f, picked);
   const people = [...new Set(rows.map((r) => r.app.candidateId))];
@@ -176,30 +176,40 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
     f.q && `Search: ${f.q}`,
   ].filter(Boolean);
 
+  // Each ad has its own written questions, keyed q1, q2 and so on, so columns go by the question's text:
+  // posts that ask the same thing share a column, and a cell is empty where the post didn't ask it.
+  const postIds = [...new Set(rows.map((r) => r.position.id))];
+  const ads = postIds.length ? await db.select({ positionId: adverts.positionId, questions: adverts.questions }).from(adverts).where(inArray(adverts.positionId, postIds)).orderBy(asc(adverts.positionId)) : [];
+  const asked = new Map(ads.map((ad) => [ad.positionId, new Map(ad.questions.map((q) => [q.label.trim(), q.key]))]));
+  const questions = [...new Set(ads.flatMap((ad) => ad.questions.map((q) => q.label.trim())))];
+
+  const columns = [
+    "Application no.",
+    "Name",
+    "Current stage",
+    "Status shown to applicant",
+    "List",
+    "Post code",
+    "Job post",
+    "Department",
+    "Submitted (PKT)",
+    "Email",
+    "Phone",
+    "Father's name",
+    "CNIC or passport",
+    "Field",
+    ...DEGREES.map((d) => d.label),
+    "Current position",
+    "Current employer",
+    "Source",
+    "Eligibility",
+  ];
+
   return {
     title: "Applicant Data",
     description: `${rows.length} ${rows.length === 1 ? "application" : "applications"}. ${filters.length ? filters.join("; ") : scope ? "Every post you lead" : "Every post"}. Downloaded ${formatDateTime(new Date())} PKT.`,
-    columns: [
-      "Application no.",
-      "Name",
-      "Current stage",
-      "Status shown to applicant",
-      "List",
-      "Post code",
-      "Job post",
-      "Department",
-      "Submitted (PKT)",
-      "Email",
-      "Phone",
-      "Father's name",
-      "CNIC or passport",
-      "Field",
-      ...DEGREES.map((d) => d.label),
-      "Current position",
-      "Current employer",
-      "Source",
-      "Eligibility",
-    ],
+    columns: [...columns, ...questions],
+    longText: questions.map((_, i) => columns.length + i),
     autoFilter: true,
     rows: rows.map(({ app, position, candidate, stage }) => {
       // C8: the details as they were when the application was sent in.
@@ -225,6 +235,10 @@ export async function applicantDataSheet(scope: number[] | null, f: ApplicationF
         job?.employer ?? "",
         app.source === "agency" ? `Agency: ${agencies.get(app.agencyId ?? 0) ?? "not recorded"}` : SOURCES[app.source],
         isEligible(app) ? "Meets criteria" : "Does not meet",
+        ...questions.map((label) => {
+          const key = asked.get(position.id)?.get(label);
+          return key ? (app.answers[key] ?? "").replace(/\r\n?/g, "\n") : "";
+        }),
       ];
     }),
   };
